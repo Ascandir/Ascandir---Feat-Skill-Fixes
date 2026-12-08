@@ -1,0 +1,52 @@
+{
+  "AFC": {
+    "Settings": {
+      "lethalChoice": {
+        "Name": "Lethal / Nonlethal: choose when attacking",
+        "Hint": "Before every attack roll a dialog asks whether the attack is lethal or nonlethal. A target reduced to 0 HP by nonlethal damage becomes unconscious and stable instead of dead."
+      },
+      "lethalMeleeOnly": {
+        "Name": "Lethal / Nonlethal: melee only",
+        "Hint": "Nonlethal is only possible with melee attacks (Player's Handbook rule). Purely ranged attacks are not asked, thrown weapons count as lethal."
+      },
+      "lethalAskNpc": {
+        "Name": "Lethal / Nonlethal: also ask for NPC attacks",
+        "Hint": "When off, the dialog only appears for creatures owned by a player. GM-controlled NPC attacks are then always lethal."
+      },
+      "lethalChatNote": {
+        "Name": "Lethal / Nonlethal: chat note on knockout",
+        "Hint": "Posts a chat message when a creature has been knocked out nonlethally."
+      },
+      "savageAttacker": {
+        "Name": "Enable Savage Attacker",
+        "Hint": "If a character has the Savage Attacker feat, a dialog asks before every weapon damage roll whether to use it. On \"Yes\" the damage is rolled twice and the higher roll is used."
+      },
+      "savageOncePerTurn": {
+        "Name": "Savage Attacker: once per turn",
+        "Hint": "During combat, Savage Attacker can only be used once per turn (2024 rule). Outside of combat there is no limit."
+      },
+      "savageFeatNames": {
+        "Name": "Savage Attacker: feat names",
+        "Hint": "The feat is detected on a character under these names (comma separated). Feats with the identifier \"savage-attacker\" are always detected."
+      }
+    },
+    "Lethal": {
+      "Title": "Lethal or nonlethal?",
+      "Question": "How do you attack? With nonlethal, a target reduced to 0 hit points is knocked out instead of killed.",
+      "MeleeHint": "Nonlethal only works with melee attacks.",
+      "Lethal": "Lethal",
+      "Nonlethal": "Nonlethal",
+      "RangedSwitched": "Ranged attack: nonlethal only works in melee – the attack counts as lethal.",
+      "KnockedOut": "{name} was knocked out nonlethally and is unconscious but stable."
+    },
+    "Savage": {
+      "Name": "Savage Attacker",
+      "Title": "Use Savage Attacker?",
+      "Question": "Do you want to use Savage Attacker? The damage is rolled twice and the higher roll is used.",
+      "OnceHint": "Only usable once per turn.",
+      "Yes": "Yes, roll twice",
+      "No": "No",
+      "Tooltip": "Damage rolled twice – the higher roll is used."
+    }
+  }
+}

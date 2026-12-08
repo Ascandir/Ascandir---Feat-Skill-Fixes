@@ -1,0 +1,52 @@
+{
+  "AFC": {
+    "Settings": {
+      "lethalChoice": {
+        "Name": "Tödlich / Nicht-tödlich: Auswahl beim Angriff",
+        "Hint": "Vor jedem Angriffswurf fragt ein Dialog, ob tödlich oder nicht-tödlich angegriffen wird. Fällt ein Ziel durch nicht-tödlichen Schaden auf 0 TP, wird es bewusstlos und stabil statt tot."
+      },
+      "lethalMeleeOnly": {
+        "Name": "Tödlich / Nicht-tödlich: nur im Nahkampf",
+        "Hint": "Nicht-tödlich ist nur bei Nahkampfangriffen möglich (Regel aus dem Spielerhandbuch). Bei reinen Fernkampfangriffen kommt keine Frage, geworfene Waffen zählen als tödlich."
+      },
+      "lethalAskNpc": {
+        "Name": "Tödlich / Nicht-tödlich: auch bei NSC-Angriffen fragen",
+        "Hint": "Wenn aus, fragt der Dialog nur bei Kreaturen, die einem Spieler gehören. NSC-Angriffe des SL sind dann immer tödlich."
+      },
+      "lethalChatNote": {
+        "Name": "Tödlich / Nicht-tödlich: Chat-Hinweis beim Niederschlagen",
+        "Hint": "Schreibt in den Chat, wenn eine Kreatur nicht-tödlich bewusstlos geschlagen wurde."
+      },
+      "savageAttacker": {
+        "Name": "Savage Attacker aktivieren",
+        "Hint": "Hat ein Charakter das Talent Savage Attacker, fragt vor jedem Waffen-Schadenswurf ein Dialog, ob es eingesetzt wird. Bei „Ja“ wird der Schaden zweimal gewürfelt und der höhere Wurf zählt."
+      },
+      "savageOncePerTurn": {
+        "Name": "Savage Attacker: nur einmal pro Zug",
+        "Hint": "Im laufenden Kampf kann Savage Attacker nur einmal pro Zug genutzt werden (Regel 2024). Außerhalb des Kampfes gibt es keine Begrenzung."
+      },
+      "savageFeatNames": {
+        "Name": "Savage Attacker: Talent-Namen",
+        "Hint": "Unter diesen Namen (durch Komma getrennt) wird das Talent auf dem Charakter erkannt. Talente mit der Kennung „savage-attacker“ werden immer erkannt."
+      }
+    },
+    "Lethal": {
+      "Title": "Tödlich oder nicht-tödlich?",
+      "Question": "Wie greifst du an? Bei nicht-tödlich wird das Ziel bei 0 Trefferpunkten bewusstlos statt getötet.",
+      "MeleeHint": "Nicht-tödlich geht nur mit Nahkampfangriffen.",
+      "Lethal": "Tödlich",
+      "Nonlethal": "Nicht-tödlich",
+      "RangedSwitched": "Fernkampfangriff: Nicht-tödlich geht nur im Nahkampf – der Angriff zählt als tödlich.",
+      "KnockedOut": "{name} wurde nicht-tödlich niedergeschlagen und ist bewusstlos, aber stabil."
+    },
+    "Savage": {
+      "Name": "Savage Attacker",
+      "Title": "Savage Attacker einsetzen?",
+      "Question": "Möchtest du Savage Attacker einsetzen? Der Schaden wird dann zweimal gewürfelt und der höhere Wurf zählt.",
+      "OnceHint": "Nur einmal pro Zug nutzbar.",
+      "Yes": "Ja, zweimal würfeln",
+      "No": "Nein",
+      "Tooltip": "Schaden zweimal gewürfelt – der höhere Wurf zählt."
+    }
+  }
+}
