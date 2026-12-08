@@ -353,6 +353,7 @@ function patchDamageEvaluate() {
       } catch(err) { console.warn(`${MODULE_ID} | Dice So Nice`, err); }
     }
 
+    console.log(`${MODULE_ID} | Savage Attacker: 1. Wurf ${totalA}, 2. Wurf ${totalB} → ${Math.max(totalA, totalB)}`);
     if ( keepSecond ) rolls.splice(0, rolls.length, ...second);
 
     message.data ??= {};
@@ -369,11 +370,20 @@ function patchDamageEvaluate() {
 /*  Chat-Anzeige                                */
 /* -------------------------------------------- */
 
-Hooks.on("renderChatMessageHTML", (message, html) => {
+/**
+ * dnd5e überschreibt bei seinen Nachrichten (Angriff, Schaden …) den Inhalt erst NACH dem
+ * Foundry-Hook "renderChatMessageHTML". Deshalb hängen wir uns an "dnd5e.renderChatMessage",
+ * das danach feuert. Der Foundry-Hook bleibt als Rückfall für andere Nachrichten.
+ */
+Hooks.on("dnd5e.renderChatMessage", (message, html) => addBadges(message, html));
+Hooks.on("renderChatMessageHTML", (message, html) => addBadges(message, html));
+
+function addBadges(message, html) {
   const flags = message.flags?.[MODULE_ID];
   if ( !flags ) return;
   const root = html instanceof HTMLElement ? html : html?.[0];
   if ( !root ) return;
+  root.querySelector(".afc-badges")?.remove();
 
   const badges = [];
   const lethal = flags.attack?.lethal ?? flags.lethal;
@@ -394,4 +404,4 @@ Hooks.on("renderChatMessageHTML", (message, html) => {
   bar.innerHTML = badges.join("");
   const content = root.querySelector(".message-content");
   (content ?? root).prepend(bar);
-});
+}
