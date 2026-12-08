@@ -11,7 +11,7 @@
       },
       "lethalAskNpc": {
         "Name": "Lethal / Nonlethal: also ask for NPC attacks",
-        "Hint": "When off, the dialog only appears for creatures owned by a player. GM-controlled NPC attacks are then always lethal."
+        "Hint": "Players are always asked. When off, the GM is only asked for player characters – NPC attacks rolled by the GM are then always lethal."
       },
       "lethalChatNote": {
         "Name": "Lethal / Nonlethal: chat note on knockout",

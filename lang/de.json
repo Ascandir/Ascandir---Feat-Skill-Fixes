@@ -11,7 +11,7 @@
       },
       "lethalAskNpc": {
         "Name": "Tödlich / Nicht-tödlich: auch bei NSC-Angriffen fragen",
-        "Hint": "Wenn aus, fragt der Dialog nur bei Kreaturen, die einem Spieler gehören. NSC-Angriffe des SL sind dann immer tödlich."
+        "Hint": "Spieler werden immer gefragt. Wenn aus, fragt der Dialog den SL nur bei Spieler-Charakteren – Angriffe von NSCs, die der SL würfelt, sind dann immer tödlich."
       },
       "lethalChatNote": {
         "Name": "Tödlich / Nicht-tödlich: Chat-Hinweis beim Niederschlagen",

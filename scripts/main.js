@@ -100,13 +100,18 @@ function escape(s) {
 
 /** Soll für diesen Angriff gefragt werden? */
 function shouldAskLethal(activity) {
-  if ( !setting(SETTINGS.LETHAL) ) return false;
+  const skip = reason => {
+    console.log(`${MODULE_ID} | Tödlich/Nicht-tödlich: keine Frage (${reason})`);
+    return false;
+  };
+  if ( !setting(SETTINGS.LETHAL) ) return skip("Einstellung aus");
   const actor = activity?.actor;
-  if ( !actor ) return false;
+  if ( !actor ) return skip("kein Akteur");
   // Reine Fernkampf-Angriffe überspringen, wenn nur Nahkampf erlaubt ist.
-  if ( setting(SETTINGS.LETHAL_MELEE) && (activity.attack?.type?.value === "ranged") ) return false;
-  // NSC-Angriffe des SL nur auf Wunsch.
-  if ( !actor.hasPlayerOwner && !setting(SETTINGS.LETHAL_NPC) ) return false;
+  if ( setting(SETTINGS.LETHAL_MELEE) && (activity.attack?.type?.value === "ranged") ) return skip("Fernkampf");
+  // Spieler werden immer gefragt. Der SL nur bei Spieler-Charakteren oder wenn „auch NSCs“ an ist.
+  const isPc = (actor.type === "character") || actor.hasPlayerOwner;
+  if ( game.user.isGM && !isPc && !setting(SETTINGS.LETHAL_NPC) ) return skip("NSC-Angriff des SL");
   return true;
 }
 
