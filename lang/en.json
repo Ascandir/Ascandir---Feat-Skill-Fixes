@@ -3,7 +3,7 @@
     "Settings": {
       "lethalChoice": {
         "Name": "Lethal / Nonlethal: choose when attacking",
-        "Hint": "Before every attack roll a dialog asks whether the attack is lethal or nonlethal. A target reduced to 0 HP by nonlethal damage becomes unconscious and stable instead of dead."
+        "Hint": "Before every attack roll a dialog asks: lethal or nonlethal. An NPC reduced to 0 HP is dead on lethal damage, unconscious and stable on nonlethal. Damage without a choice (spells, traps …) counts as lethal."
       },
       "lethalMeleeOnly": {
         "Name": "Lethal / Nonlethal: melee only",
@@ -16,6 +16,20 @@
       "lethalChatNote": {
         "Name": "Lethal / Nonlethal: chat note on knockout",
         "Hint": "Posts a chat message when a creature has been knocked out nonlethally."
+      },
+      "lethalPcMode": {
+        "Name": "Lethal: player characters and important NPCs",
+        "Hint": "What happens when a player character or an NPC marked as important drops to 0 HP from lethal damage.",
+        "DeathSaves": "Unconscious, death saving throws (rules)",
+        "Dead": "Dead immediately"
+      },
+      "undeadFortitude": {
+        "Name": "Undead Fortitude (zombies etc.)",
+        "Hint": "When a creature with this trait drops to 0 HP, it automatically rolls a Constitution saving throw (DC 5 + damage taken). On a success it stays at 1 HP. No save against radiant damage or a critical hit."
+      },
+      "undeadFortitudeNames": {
+        "Name": "Undead Fortitude: trait names",
+        "Hint": "The trait is detected on a creature under these names (comma separated). Traits with the identifier \"undead-fortitude\" are always detected."
       },
       "savageAttacker": {
         "Name": "Enable Savage Attacker",
@@ -47,6 +61,14 @@
       "Yes": "Yes, roll twice",
       "No": "No",
       "Tooltip": "Damage rolled twice – the higher roll is used."
+    },
+    "Fortitude": {
+      "Flavor": "Undead Fortitude – Constitution saving throw DC {dc}",
+      "Success": "{name} refuses to fall thanks to Undead Fortitude and stays at 1 HP (DC {dc} passed).",
+      "Failure": "{name} fails Undead Fortitude (DC {dc}) and falls.",
+      "Blocked": "{name} cannot use Undead Fortitude ({why}).",
+      "Radiant": "radiant damage",
+      "Critical": "critical hit"
     }
   }
 }

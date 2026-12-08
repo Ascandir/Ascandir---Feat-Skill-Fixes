@@ -11,10 +11,19 @@ Jede Funktion ist in den **Spieleinstellungen → Moduleinstellungen** für den 
 - Vor jedem Angriffswurf fragt ein Dialog: **Tödlich** oder **Nicht-tödlich**.
 - Dialog schließen (X) bricht den Angriff ab.
 - Nicht-tödliche Angriffe bekommen im Chat ein Abzeichen (Angriff und Schaden).
-- Fällt ein Ziel durch nicht-tödlichen Schaden auf 0 TP, wird es **bewusstlos + stabil** statt tot – auch wenn dnd5e NSCs sonst automatisch als tot markiert.
+- **Tödlich** auf 0 TP: NSCs sind sofort **tot** (auch außerhalb des Kampfes). Schaden ohne Auswahl (Zauber, Fallen …) gilt als tödlich.
+- Spieler-Charaktere und wichtige NSCs: wahlweise bewusstlos mit Todesrettungswürfen (Regel) oder sofort tot.
+- **Nicht-tödlich** auf 0 TP: **bewusstlos + stabil**.
 - Wird die Kreatur wieder geheilt, verschwinden die Zustände automatisch.
 
-Einstellungen: an/aus · nur Nahkampf · auch bei NSC-Angriffen fragen · Chat-Hinweis beim Niederschlagen
+Einstellungen: an/aus · nur Nahkampf · auch bei NSC-Angriffen fragen · Chat-Hinweis beim Niederschlagen · Verhalten bei Spieler-Charakteren
+
+### Untote Zähigkeit (Zombies u. Ä.)
+- Fällt eine Kreatur mit dem Merkmal auf 0 TP, würfelt sie automatisch einen Konstitutionsrettungswurf (SG 5 + erlittener Schaden).
+- Geschafft: sie bleibt mit **1 TP** stehen. Nicht geschafft: tot bzw. bewusstlos wie oben.
+- Kein Wurf bei gleißendem Schaden oder kritischem Treffer.
+
+Einstellungen: an/aus · Merkmal-Namen (Standard: „Undead Fortitude, Untote Zähigkeit“)
 
 ### Savage Attacker
 - Hat ein Charakter das Talent **Savage Attacker**, fragt vor jedem Waffen-Schadenswurf ein Dialog, ob es eingesetzt wird.

@@ -3,7 +3,7 @@
     "Settings": {
       "lethalChoice": {
         "Name": "Tödlich / Nicht-tödlich: Auswahl beim Angriff",
-        "Hint": "Vor jedem Angriffswurf fragt ein Dialog, ob tödlich oder nicht-tödlich angegriffen wird. Fällt ein Ziel durch nicht-tödlichen Schaden auf 0 TP, wird es bewusstlos und stabil statt tot."
+        "Hint": "Vor jedem Angriffswurf fragt ein Dialog: tödlich oder nicht-tödlich. Fällt ein NSC auf 0 TP, ist er bei tödlichem Schaden tot, bei nicht-tödlichem bewusstlos und stabil. Schaden ohne Auswahl (Zauber, Fallen …) gilt als tödlich."
       },
       "lethalMeleeOnly": {
         "Name": "Tödlich / Nicht-tödlich: nur im Nahkampf",
@@ -16,6 +16,20 @@
       "lethalChatNote": {
         "Name": "Tödlich / Nicht-tödlich: Chat-Hinweis beim Niederschlagen",
         "Hint": "Schreibt in den Chat, wenn eine Kreatur nicht-tödlich bewusstlos geschlagen wurde."
+      },
+      "lethalPcMode": {
+        "Name": "Tödlich: Spieler-Charaktere und wichtige NSCs",
+        "Hint": "Was passiert, wenn ein Spieler-Charakter oder ein als wichtig markierter NSC durch tödlichen Schaden auf 0 TP fällt.",
+        "DeathSaves": "Bewusstlos, Todesrettungswürfe (Regel)",
+        "Dead": "Sofort tot"
+      },
+      "undeadFortitude": {
+        "Name": "Untote Zähigkeit (Zombies u. Ä.)",
+        "Hint": "Fällt eine Kreatur mit diesem Merkmal auf 0 TP, würfelt sie automatisch einen Konstitutionsrettungswurf (SG 5 + erlittener Schaden). Bei Erfolg bleibt sie auf 1 TP. Kein Wurf bei gleißendem Schaden oder kritischem Treffer."
+      },
+      "undeadFortitudeNames": {
+        "Name": "Untote Zähigkeit: Merkmal-Namen",
+        "Hint": "Unter diesen Namen (durch Komma getrennt) wird das Merkmal auf der Kreatur erkannt. Merkmale mit der Kennung „undead-fortitude“ werden immer erkannt."
       },
       "savageAttacker": {
         "Name": "Savage Attacker aktivieren",
@@ -47,6 +61,14 @@
       "Yes": "Ja, zweimal würfeln",
       "No": "Nein",
       "Tooltip": "Schaden zweimal gewürfelt – der höhere Wurf zählt."
+    },
+    "Fortitude": {
+      "Flavor": "Untote Zähigkeit – Konstitutionsrettungswurf SG {dc}",
+      "Success": "{name} rappelt sich dank Untoter Zähigkeit wieder auf und bleibt mit 1 TP stehen (SG {dc} geschafft).",
+      "Failure": "{name} scheitert an der Untoten Zähigkeit (SG {dc}) und fällt.",
+      "Blocked": "{name} kann die Untote Zähigkeit nicht nutzen ({why}).",
+      "Radiant": "gleißender Schaden",
+      "Critical": "kritischer Treffer"
     }
   }
 }

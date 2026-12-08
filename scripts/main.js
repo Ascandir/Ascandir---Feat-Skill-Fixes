@@ -10,6 +10,9 @@
  *      derselben Aktivität weitergegeben.
  *    - Wird Schaden aus einer nicht-tödlichen Schadensnachricht angewendet und fällt das Ziel
  *      dadurch auf 0 TP, wird es bewusstlos + stabil statt tot.
+ *    - Tödlicher Schaden (auch Schaden ohne Auswahl) auf 0 TP: NSC sofort tot,
+ *      Spieler-Charaktere/wichtige NSCs je nach Einstellung bewusstlos mit Todesrettungswürfen oder tot.
+ *    - Untote Zähigkeit (Zombies): automatischer KON-Rettungswurf SG 5 + Schaden, bei Erfolg 1 TP.
  *
  * 2) Savage Attacker
  *    - Hat der Charakter das Talent und würfelt Schaden mit einer Waffe, fragt ein Dialog vor dem
@@ -30,6 +33,9 @@ const SETTINGS = {
   LETHAL_MELEE: "lethalMeleeOnly",
   LETHAL_NPC: "lethalAskNpc",
   LETHAL_CHAT: "lethalChatNote",
+  LETHAL_PC: "lethalPcMode",
+  FORTITUDE: "undeadFortitude",
+  FORTITUDE_NAMES: "undeadFortitudeNames",
   SAVAGE: "savageAttacker",
   SAVAGE_ONCE: "savageOncePerTurn",
   SAVAGE_NAMES: "savageFeatNames"
@@ -59,6 +65,14 @@ Hooks.once("init", () => {
   reg(SETTINGS.LETHAL_MELEE, Boolean, true);
   reg(SETTINGS.LETHAL_NPC, Boolean, false);
   reg(SETTINGS.LETHAL_CHAT, Boolean, true);
+  reg(SETTINGS.LETHAL_PC, String, "deathSaves", { choices: {
+    deathSaves: "AFC.Settings.lethalPcMode.DeathSaves",
+    dead: "AFC.Settings.lethalPcMode.Dead"
+  } });
+
+  // Untote Zähigkeit (Zombies u. Ä.)
+  reg(SETTINGS.FORTITUDE, Boolean, true);
+  reg(SETTINGS.FORTITUDE_NAMES, String, "Undead Fortitude, Untote Zähigkeit");
 
   // Savage Attacker
   reg(SETTINGS.SAVAGE, Boolean, true);
@@ -215,63 +229,141 @@ Hooks.on("dnd5e.preRollDamageV2", (config, dialog, message) => {
   foundry.utils.setProperty(message.data, `flags.${MODULE_ID}.lethal`, choice.lethal);
 });
 
-/** Beim Anwenden von Schaden: fällt das Ziel durch nicht-tödlichen Schaden auf 0, wird es markiert. */
+/** Erkennt „Untote Zähigkeit“ (Undead Fortitude) o. Ä. auf dem Ziel. */
+function hasFortitude(actor) {
+  if ( !setting(SETTINGS.FORTITUDE) || !actor?.items ) return false;
+  const names = String(setting(SETTINGS.FORTITUDE_NAMES) ?? "")
+    .split(",").map(s => s.trim().toLowerCase()).filter(Boolean);
+  return actor.items.some(i => (i.system?.identifier === "undead-fortitude")
+    || names.includes(i.name.trim().toLowerCase()));
+}
+
+/**
+ * Beim Anwenden von Schaden: Fällt das Ziel auf 0 TP, merken wir uns, ob der Schaden tödlich war
+ * und ob ein Rettungswurf (Untote Zähigkeit) fällig ist. Der Rest passiert in updateDowned.
+ * Schaden ohne Auswahl (Zauber, Fallen …) gilt als tödlich.
+ */
 Hooks.on("dnd5e.preApplyDamage", (actor, amount, updates, options) => {
-  if ( !setting(SETTINGS.LETHAL) ) return;
-  const msg = options?.origin ?? options?.originatingMessage;
-  if ( msg?.getFlag?.(MODULE_ID, "lethal") !== false ) return;
+  const lethalOn = setting(SETTINGS.LETHAL);
+  if ( !lethalOn && !setting(SETTINGS.FORTITUDE) ) return;
   const hp = actor.system.attributes?.hp;
   const newValue = updates["system.attributes.hp.value"];
   if ( !hp || !(hp.value > 0) || !(newValue <= 0) ) return;
-  updates[`flags.${MODULE_ID}.knockedOut`] = true;
+
+  const msg = options?.origin ?? options?.originatingMessage;
+  const lethal = !(lethalOn && (msg?.getFlag?.(MODULE_ID, "lethal") === false));
+
+  let fortitude = null;
+  if ( hasFortitude(actor) ) {
+    const rolls = msg?.rolls ?? [];
+    const radiant = rolls.some(r => r.options?.type === "radiant");
+    const critical = rolls.some(r => r.isCritical || r.options?.isCritical);
+    fortitude = { dc: 5 + Math.max(0, Math.floor(amount)), blocked: radiant ? "radiant" : (critical ? "critical" : null) };
+  }
+
+  updates[`flags.${MODULE_ID}.downed`] = { lethal, fortitude, applyDead: lethalOn };
 });
 
 /** Status-Effekt aus der dnd5e-Konfiguration anlegen (gleich wie dnd5e es tut). */
-async function addStatus(actor, statusId) {
+async function addStatus(actor, statusId, extraFlags = {}) {
   if ( actor.statuses?.has(statusId) ) return;
   const known = Array.isArray(CONFIG.statusEffects)
     ? CONFIG.statusEffects.some(s => s.id === statusId)
     : !!CONFIG.statusEffects?.[statusId];
   if ( !known ) return;
   const effect = await ActiveEffect.implementation.fromStatusEffect(statusId);
-  effect.updateSource({ flags: { dnd5e: { autoDowned: true }, [MODULE_ID]: { knockout: true } } });
+  effect.updateSource({ flags: foundry.utils.mergeObject(
+    { dnd5e: { autoDowned: true }, [MODULE_ID]: { downed: true } }, extraFlags) });
   return ActiveEffect.implementation.create(effect, { parent: actor, keepId: true });
 }
 
-/** Umhüllt Actor5e#updateDowned: nicht-tödlich niedergestreckt = bewusstlos + stabil statt tot. */
+function chatNote(actor, cls, icon, text) {
+  return ChatMessage.implementation.create({
+    speaker: ChatMessage.implementation.getSpeaker({ actor }),
+    content: `<div class="afc-chat-note ${cls}"><i class="fa-solid ${icon}"></i> ${text}</div>`
+  });
+}
+
+/** Rettungswurf für Untote Zähigkeit. @returns {Promise<boolean>} true = bleibt auf 1 TP */
+async function rollFortitude(actor, fortitude) {
+  const name = escape(actor.token?.name ?? actor.name);
+  if ( fortitude.blocked ) {
+    const why = loc(fortitude.blocked === "radiant" ? "AFC.Fortitude.Radiant" : "AFC.Fortitude.Critical");
+    await chatNote(actor, "afc-fortitude", "fa-skull", loc("AFC.Fortitude.Blocked", { name, why }));
+    return false;
+  }
+  const rolls = await actor.rollSavingThrow(
+    { ability: "con", target: fortitude.dc },
+    { configure: false },
+    { data: { flavor: loc("AFC.Fortitude.Flavor", { dc: fortitude.dc }) } }
+  );
+  const roll = rolls?.[0];
+  if ( !roll ) return false;
+  const success = roll.isSuccess ?? (roll.total >= fortitude.dc);
+  await chatNote(actor, "afc-fortitude", success ? "fa-heart-pulse" : "fa-skull",
+    loc(success ? "AFC.Fortitude.Success" : "AFC.Fortitude.Failure", { name, dc: fortitude.dc }));
+  return success;
+}
+
+/**
+ * Umhüllt Actor5e#updateDowned. Bei 0 TP durch Schaden, den dieses Modul markiert hat:
+ *  - Untote Zähigkeit: Rettungswurf, bei Erfolg zurück auf 1 TP.
+ *  - Tödlich: NSC tot (Spieler-Charaktere/wichtige NSCs je nach Einstellung bewusstlos mit Todesrettungswürfen).
+ *  - Nicht-tödlich: bewusstlos + stabil.
+ */
 function patchUpdateDowned() {
   const proto = CONFIG.Actor.documentClass?.prototype;
   if ( !proto?.updateDowned ) {
-    console.warn(`${MODULE_ID} | Actor5e#updateDowned nicht gefunden – Bewusstlos-Logik deaktiviert.`);
+    console.warn(`${MODULE_ID} | Actor5e#updateDowned nicht gefunden – Tod/Bewusstlos-Logik deaktiviert.`);
     return;
   }
   const original = proto.updateDowned;
   proto.updateDowned = async function(options) {
-    const knockedOut = this.getFlag(MODULE_ID, "knockedOut");
-    if ( !knockedOut ) return original.call(this, options);
+    const downed = this.getFlag(MODULE_ID, "downed");
+    if ( !downed ) return original.call(this, options);
 
     const hp = this.system.attributes?.hp;
     if ( hp?.value ) {
       // Wieder Trefferpunkte: Markierung entfernen, dnd5e räumt die autoDowned-Effekte selbst ab.
-      await this.unsetFlag(MODULE_ID, "knockedOut");
+      await this.unsetFlag(MODULE_ID, "downed");
       return original.call(this, options);
     }
 
-    // Ein evtl. schon automatisch gesetztes „tot“ wieder entfernen.
+    // 1) Untote Zähigkeit
+    if ( downed.fortitude && !downed.fortitudeDone ) {
+      await this.setFlag(MODULE_ID, "downed.fortitudeDone", true);
+      if ( await rollFortitude(this, downed.fortitude) ) {
+        await this.unsetFlag(MODULE_ID, "downed");
+        await this.update({ "system.attributes.hp.value": 1 });
+        return;
+      }
+    }
+
+    if ( this.statuses.has("dead") ) return; // schon tot (z. B. vom SL gesetzt)
+    const name = escape(this.token?.name ?? this.name);
+
+    // 2) Tödlich
+    if ( downed.lethal ) {
+      if ( !downed.applyDead ) return original.call(this, options);
+      const isPc = (this.type === "character") || this.system.traits?.important;
+      if ( isPc && (setting(SETTINGS.LETHAL_PC) === "deathSaves") ) {
+        await addStatus(this, "unconscious");
+        return;
+      }
+      const autoUnc = this.effects.filter(e => e.getFlag("dnd5e", "autoDowned") && e.statuses.has("unconscious"));
+      if ( autoUnc.length ) await this.deleteEmbeddedDocuments("ActiveEffect", autoUnc.map(e => e.id));
+      await addStatus(this, "dead", { core: { overlay: true } });
+      return;
+    }
+
+    // 3) Nicht-tödlich
     const autoDead = this.effects.filter(e => e.getFlag("dnd5e", "autoDowned") && e.statuses.has("dead"));
     if ( autoDead.length ) await this.deleteEmbeddedDocuments("ActiveEffect", autoDead.map(e => e.id));
-    if ( this.statuses.has("dead") ) return; // vom SL manuell als tot markiert – nicht überschreiben
-
     const wasUnconscious = this.statuses.has("unconscious");
     await addStatus(this, "unconscious");
     await addStatus(this, "stable");
-
     if ( !wasUnconscious && setting(SETTINGS.LETHAL_CHAT) ) {
-      ChatMessage.implementation.create({
-        speaker: ChatMessage.implementation.getSpeaker({ actor: this }),
-        content: `<div class="afc-chat-note afc-nonlethal"><i class="fa-solid fa-hand-fist"></i> ${
-          loc("AFC.Lethal.KnockedOut", { name: escape(this.token?.name ?? this.name) })}</div>`
-      });
+      await chatNote(this, "afc-nonlethal", "fa-hand-fist", loc("AFC.Lethal.KnockedOut", { name }));
     }
   };
 }

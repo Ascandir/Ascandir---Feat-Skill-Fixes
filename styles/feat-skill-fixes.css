@@ -41,3 +41,9 @@
   align-items: center;
   gap: 6px;
 }
+
+.afc-chat-note.afc-fortitude {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}

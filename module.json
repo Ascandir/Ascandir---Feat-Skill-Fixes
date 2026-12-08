@@ -2,7 +2,7 @@
   "id": "ascandir-feat-skill-fixes",
   "title": "Ascandir - Feat & Skill Fixes",
   "description": "Bringt Talente und Entscheidungen für D&D 5e zum Laufen: Auswahl Tödlich/Nicht-tödlich beim Angriff (Ziel wird bei 0 TP bewusstlos statt tot) und Savage Attacker (Schaden zweimal würfeln, höheren nehmen). Jede Funktion ist für den SL einzeln schaltbar.",
-  "version": "0.1.2",
+  "version": "0.2.0",
   "authors": [
     {
       "name": "Ascandir"
