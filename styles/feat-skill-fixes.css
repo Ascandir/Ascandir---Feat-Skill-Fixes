@@ -42,8 +42,13 @@
   gap: 6px;
 }
 
-.afc-chat-note.afc-fortitude {
+.afc-chat-note.afc-fortitude,
+.afc-chat-note.afc-guidance {
   display: flex;
   align-items: center;
   gap: 6px;
 }
+
+.afc-dialog .form-group { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; }
+.afc-dialog .form-group label { flex: 0 0 90px; }
+.afc-dialog .form-group select { flex: 1; }

@@ -42,6 +42,14 @@
       "savageFeatNames": {
         "Name": "Savage Attacker: feat names",
         "Hint": "The feat is detected on a character under these names (comma separated). Feats with the identifier \"savage-attacker\" are always detected."
+      },
+      "guidance": {
+        "Name": "Guidance: choose one skill",
+        "Hint": "Replaces the bundled Guidance (18 effects, one per skill): after casting, the caster chooses one skill and one target. The target gets exactly one effect (+1d4 on checks with that skill, 1 minute) that ends with concentration."
+      },
+      "guidanceNames": {
+        "Name": "Guidance: spell names",
+        "Hint": "The spell is detected under these names (comma separated). Spells with the identifier \"guidance\" are always detected."
       }
     },
     "Lethal": {
@@ -69,6 +77,19 @@
       "Blocked": "{name} cannot use Undead Fortitude ({why}).",
       "Radiant": "radiant damage",
       "Critical": "critical hit"
+    },
+    "Guidance": {
+      "Title": "Guidance – choose a skill",
+      "Question": "Which skill should the target get +1d4 on?",
+      "Skill": "Skill",
+      "Target": "Target",
+      "Self": "self",
+      "Apply": "Apply",
+      "Cancel": "Cancel",
+      "EffectName": "{spell}: {skill}",
+      "EffectDescription": "+1d4 on checks with {skill} while the spell lasts.",
+      "Applied": "{spell}: {target} gets +1d4 on {skill}.",
+      "NoGM": "Guidance could not be applied: a GM must be online for targets you don't own."
     }
   }
 }

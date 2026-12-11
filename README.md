@@ -32,6 +32,15 @@ Einstellungen: an/aus · Merkmal-Namen (Standard: „Undead Fortitude, Untote Z�
 
 Einstellungen: an/aus · nur einmal pro Zug (im Kampf) · Talent-Namen (Standard: „Savage Attacker, Wilder Angreifer“)
 
+### Guidance
+- Ersetzt die mitgelieferte Guidance, die 18 Effekte auf die Chatkarte packt (einen pro Fertigkeit).
+- Nach dem Wirken fragt ein Fenster: **welche Fertigkeit** und **welches Ziel** (anvisierte Token oder man selbst).
+- Das Ziel bekommt **genau einen Effekt**: +1W4 auf Würfe mit dieser Fertigkeit, 1 Minute.
+- Der Effekt ist an die Konzentration gebunden und verschwindet, wenn sie endet. Erneutes Wirken ersetzt die alte Guidance.
+- Fremde Ziele bekommen den Effekt über den SL (SL muss online sein).
+
+Einstellungen: an/aus · Zauber-Namen (Standard: „Guidance, Führung, Göttliche Führung“)
+
 ## Installation
 Manifest-URL in Foundry unter *Module installieren* eintragen:
 

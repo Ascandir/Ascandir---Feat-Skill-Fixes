@@ -20,6 +20,10 @@
  *    - Bei „Ja“ wird der Schaden zweimal gewürfelt, der höhere Wurf zählt. Beide Ergebnisse stehen im Chat.
  *    - Optional nur einmal pro Zug (im Kampf).
  *
+ * 3) Guidance
+ *    - Ersetzt die 18 Einzel-Effekte durch eine Auswahl: eine Fertigkeit, ein Ziel, ein Effekt (+1W4),
+ *      an die Konzentration gebunden.
+ *
  * Technik (geprüft am Quellcode von dnd5e 6.0.6):
  *    - AttackActivity#rollAttack wird umhüllt (async), damit der Dialog vor dem Angriffswurf kommt.
  *    - DamageRoll.buildEvaluate wird umhüllt: läuft nach dem Schadens-Dialog von dnd5e und vor dem Würfeln.
@@ -38,7 +42,9 @@ const SETTINGS = {
   FORTITUDE_NAMES: "undeadFortitudeNames",
   SAVAGE: "savageAttacker",
   SAVAGE_ONCE: "savageOncePerTurn",
-  SAVAGE_NAMES: "savageFeatNames"
+  SAVAGE_NAMES: "savageFeatNames",
+  GUIDANCE: "guidance",
+  GUIDANCE_NAMES: "guidanceNames"
 };
 
 const setting = key => game.settings.get(MODULE_ID, key);
@@ -78,6 +84,14 @@ Hooks.once("init", () => {
   reg(SETTINGS.SAVAGE, Boolean, true);
   reg(SETTINGS.SAVAGE_ONCE, Boolean, true);
   reg(SETTINGS.SAVAGE_NAMES, String, "Savage Attacker, Wilder Angreifer");
+
+  // Guidance
+  reg(SETTINGS.GUIDANCE, Boolean, true);
+  reg(SETTINGS.GUIDANCE_NAMES, String, "Guidance, Führung, Göttliche Führung");
+});
+
+Hooks.once("ready", () => {
+  game.socket.on(`module.${MODULE_ID}`, onSocket);
 });
 
 Hooks.once("setup", () => {
@@ -462,6 +476,163 @@ function patchDamageEvaluate() {
     if ( key ) await actor.setFlag(MODULE_ID, "savageTurn", key);
   };
 }
+
+/* -------------------------------------------- */
+/*  3) Guidance                                 */
+/* -------------------------------------------- */
+
+/**
+ * Die mitgelieferte Guidance (dnd5e 2024 / Plutonium) hängt 18 Effekte an die Chatkarte – einen pro Fertigkeit.
+ * Wir ersetzen das: Nach dem Wirken wählt der Zauberer EINE Fertigkeit und ein Ziel, das Ziel bekommt genau
+ * einen Effekt (+1W4 auf Würfe mit dieser Fertigkeit, 1 Minute), der an die Konzentration gebunden ist.
+ * Die 18 Effekt-Knöpfe auf der Chatkarte werden ausgeblendet.
+ */
+
+function isGuidance(item) {
+  if ( !item || (item.type !== "spell") || !setting(SETTINGS.GUIDANCE) ) return false;
+  if ( item.system?.identifier === "guidance" ) return true;
+  const names = String(setting(SETTINGS.GUIDANCE_NAMES) ?? "")
+    .split(",").map(s => s.trim().toLowerCase()).filter(Boolean);
+  return names.includes(item.name.trim().toLowerCase());
+}
+
+function skillLabel(key) {
+  const label = CONFIG.DND5E.skills[key]?.label ?? key;
+  return game.i18n.localize(label);
+}
+
+/** Dialog: Fertigkeit + Ziel wählen. */
+async function askGuidance(item, candidates) {
+  const last = game.user.getFlag(MODULE_ID, "guidanceSkill");
+  const skills = Object.keys(CONFIG.DND5E.skills)
+    .map(k => ({ key: k, label: skillLabel(k) }))
+    .sort((a, b) => a.label.localeCompare(b.label, game.i18n.lang));
+  const skillOptions = skills.map(s =>
+    `<option value="${s.key}" ${s.key === last ? "selected" : ""}>${escape(s.label)}</option>`).join("");
+  const targetOptions = candidates.map((c, i) =>
+    `<option value="${i}">${escape(c.name)}</option>`).join("");
+
+  const result = await DialogV2.wait({
+    window: { title: loc("AFC.Guidance.Title"), icon: "fa-solid fa-hands-praying" },
+    classes: ["afc-dialog"],
+    position: { width: 380 },
+    content: `<div class="afc-dialog-body">
+        <p class="afc-dialog-item"><img src="${item.img}" alt=""> <strong>${escape(item.name)}</strong></p>
+        <p>${loc("AFC.Guidance.Question")}</p>
+        <div class="form-group"><label>${loc("AFC.Guidance.Skill")}</label>
+          <select name="skill">${skillOptions}</select></div>
+        <div class="form-group"><label>${loc("AFC.Guidance.Target")}</label>
+          <select name="target">${targetOptions}</select></div>
+      </div>`,
+    buttons: [
+      {
+        action: "ok", label: loc("AFC.Guidance.Apply"), icon: "fa-solid fa-check", default: true,
+        callback: (event, button) => ({
+          skill: button.form.elements.skill.value,
+          target: Number(button.form.elements.target.value)
+        })
+      },
+      { action: "cancel", label: loc("AFC.Guidance.Cancel"), icon: "fa-solid fa-xmark" }
+    ],
+    rejectClose: false
+  });
+  return (result && (typeof result === "object")) ? result : null;
+}
+
+/** Effektdaten für ein Ziel bauen. */
+function buildGuidanceEffect({ item, activity, skill, concentrationUuid, messageUuid }) {
+  return {
+    name: loc("AFC.Guidance.EffectName", { spell: item.name, skill: skillLabel(skill) }),
+    img: item.img,
+    origin: item.uuid,
+    type: "base",
+    transfer: false,
+    disabled: false,
+    description: loc("AFC.Guidance.EffectDescription", { skill: skillLabel(skill) }),
+    duration: { value: 60, units: "seconds", expiry: "turnStart" },
+    system: {
+      changes: [{ key: `system.skills.${skill}.bonuses.check`, value: "1d4", type: "add", phase: "initial" }],
+      magical: true,
+      origin: { activity: activity?.uuid, effect: concentrationUuid, message: messageUuid }
+    },
+    flags: {
+      dnd5e: { dependentOn: concentrationUuid },
+      [MODULE_ID]: { guidance: { skill, item: item.uuid, caster: item.actor?.uuid } }
+    }
+  };
+}
+
+/** Effekt anlegen (bei fremden Zielen über den SL). */
+async function applyGuidanceEffect(actor, effectData) {
+  if ( actor.isOwner ) {
+    // Alte Guidance desselben Zauberers auf diesem Ziel ersetzen.
+    const caster = effectData.flags[MODULE_ID].guidance.caster;
+    const old = actor.effects.filter(e => e.getFlag(MODULE_ID, "guidance")?.caster === caster);
+    if ( old.length ) await actor.deleteEmbeddedDocuments("ActiveEffect", old.map(e => e.id));
+    return ActiveEffect.implementation.create(effectData, { parent: actor });
+  }
+  if ( !game.users.activeGM ) {
+    ui.notifications.warn(loc("AFC.Guidance.NoGM"));
+    return null;
+  }
+  game.socket.emit(`module.${MODULE_ID}`, { type: "applyEffect", actorUuid: actor.uuid, effectData });
+  return null;
+}
+
+async function onSocket(data) {
+  if ( !game.user.isActiveGM ) return;
+  if ( data?.type === "applyEffect" ) {
+    const actor = await fromUuid(data.actorUuid);
+    if ( actor ) await applyGuidanceEffect(actor, data.effectData);
+  }
+}
+
+Hooks.on("dnd5e.postUseActivity", (activity, usageConfig, results) => {
+  const item = activity?.item;
+  if ( !isGuidance(item) || !item.actor?.isOwner ) return;
+  handleGuidance(activity, results).catch(err => console.error(`${MODULE_ID} | Guidance`, err));
+});
+
+async function handleGuidance(activity, results) {
+  const item = activity.item;
+  const caster = item.actor;
+
+  // Ziele: anvisierte Token, sonst der Zauberer selbst.
+  const candidates = Array.from(game.user.targets ?? [])
+    .filter(t => t.actor)
+    .map(t => ({ name: t.name, actor: t.actor }));
+  const selfToken = caster.getActiveTokens?.()[0];
+  if ( !candidates.some(c => c.actor === caster) ) {
+    candidates.push({ name: `${selfToken?.name ?? caster.name} (${loc("AFC.Guidance.Self")})`, actor: caster });
+  }
+
+  const choice = await askGuidance(item, candidates);
+  if ( !choice ) return;
+  await game.user.setFlag(MODULE_ID, "guidanceSkill", choice.skill);
+
+  const target = candidates[choice.target] ?? candidates[0];
+  const concentrationId = results?.message?.system?.concentration;
+  const concentration = concentrationId ? caster.effects.get(concentrationId) : null;
+  const effectData = buildGuidanceEffect({
+    item, activity, skill: choice.skill,
+    concentrationUuid: concentration?.uuid,
+    messageUuid: results?.message?.uuid
+  });
+  await applyGuidanceEffect(target.actor, effectData);
+
+  await chatNote(caster, "afc-guidance", "fa-hands-praying", loc("AFC.Guidance.Applied", {
+    spell: escape(item.name), target: escape(target.name.replace(/ \(.*\)$/, "")), skill: escape(skillLabel(choice.skill))
+  }));
+}
+
+/** Die 18 Effekt-Knöpfe auf der Guidance-Chatkarte ausblenden. */
+Hooks.on("dnd5e.renderChatMessage", (message, html) => {
+  if ( !setting(SETTINGS.GUIDANCE) ) return;
+  const item = message.getAssociatedItem?.();
+  if ( !isGuidance(item) ) return;
+  const root = html instanceof HTMLElement ? html : html?.[0];
+  root?.querySelectorAll("effect-application, .effects-tray").forEach(el => el.remove());
+});
 
 /* -------------------------------------------- */
 /*  Chat-Anzeige                                */

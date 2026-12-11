@@ -42,6 +42,14 @@
       "savageFeatNames": {
         "Name": "Savage Attacker: Talent-Namen",
         "Hint": "Unter diesen Namen (durch Komma getrennt) wird das Talent auf dem Charakter erkannt. Talente mit der Kennung „savage-attacker“ werden immer erkannt."
+      },
+      "guidance": {
+        "Name": "Guidance: eine Fertigkeit wählen",
+        "Hint": "Ersetzt die mitgelieferte Guidance (18 Effekte, einer pro Fertigkeit): Nach dem Wirken wählt der Zaubernde eine Fertigkeit und ein Ziel. Das Ziel bekommt genau einen Effekt (+1W4 auf Würfe mit dieser Fertigkeit, 1 Minute), der mit der Konzentration endet."
+      },
+      "guidanceNames": {
+        "Name": "Guidance: Zauber-Namen",
+        "Hint": "Unter diesen Namen (durch Komma getrennt) wird der Zauber erkannt. Zauber mit der Kennung „guidance“ werden immer erkannt."
       }
     },
     "Lethal": {
@@ -69,6 +77,19 @@
       "Blocked": "{name} kann die Untote Zähigkeit nicht nutzen ({why}).",
       "Radiant": "gleißender Schaden",
       "Critical": "kritischer Treffer"
+    },
+    "Guidance": {
+      "Title": "Guidance – Fertigkeit wählen",
+      "Question": "Für welche Fertigkeit soll das Ziel +1W4 bekommen?",
+      "Skill": "Fertigkeit",
+      "Target": "Ziel",
+      "Self": "selbst",
+      "Apply": "Anwenden",
+      "Cancel": "Abbrechen",
+      "EffectName": "{spell}: {skill}",
+      "EffectDescription": "+1W4 auf Würfe mit {skill}, solange der Zauber anhält.",
+      "Applied": "{spell}: {target} bekommt +1W4 auf {skill}.",
+      "NoGM": "Guidance konnte nicht angewendet werden: Für fremde Ziele muss ein SL online sein."
     }
   }
 }
