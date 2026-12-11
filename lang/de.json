@@ -50,6 +50,18 @@
       "guidanceNames": {
         "Name": "Guidance: Zauber-Namen",
         "Hint": "Unter diesen Namen (durch Komma getrennt) wird der Zauber erkannt. Zauber mit der Kennung „guidance“ werden immer erkannt."
+      },
+      "runeKnight": {
+        "Name": "Rune Knight: Runen",
+        "Hint": "Passive Wirkung jeder Rune als Effekt auf dem Merkmal, aktive Wirkung beim Benutzen (Effekte, Rettungswürfe der Ziele, Schaden, Dauer). Erkannt werden Wolken-, Feuer-, Frost-, Stein-, Hügel- und Sturmrune (deutsch oder englisch)."
+      },
+      "runeKnightSetup": {
+        "Name": "Rune Knight: Nutzungen einrichten",
+        "Hint": "Hat ein Runen-Merkmal keine Nutzungen oder keine Aktivität, richtet das Modul sie ein: 1 pro kurzer Rast (ab Kämpfer 15 zwei), Riesenmacht Übungsbonus pro langer Rast."
+      },
+      "runeKnightGiantsMight": {
+        "Name": "Rune Knight: Riesenmacht",
+        "Hint": "Riesenmacht (Giant's Might): Token wird groß, Vorteil auf Stärkewürfe und -rettungswürfe, einmal pro Zug automatisch Zusatzschaden (1W6, ab Stufe 10 1W8, ab 18 1W10)."
       }
     },
     "Lethal": {
@@ -90,6 +102,73 @@
       "EffectDescription": "+1W4 auf Würfe mit {skill}, solange der Zauber anhält.",
       "Applied": "{spell}: {target} bekommt +1W4 auf {skill}.",
       "NoGM": "Guidance konnte nicht angewendet werden: Für fremde Ziele muss ein SL online sein."
+    },
+    "Runes": {
+      "NeedTarget": "Bitte zuerst das Ziel anvisieren.",
+      "NoGM": "Für den Rettungswurf eines fremden Ziels muss ein SL online sein.",
+      "PassiveName": "{rune} (passiv)",
+      "ActiveName": "{rune} (aktiv)",
+      "cloud": {
+        "Name": "Wolkenrune",
+        "Passive": "Vorteil auf Würfe für Fingerfertigkeit und Täuschen.",
+        "Active": "Ein Angriffstreffer wird auf eine andere Kreatur umgelenkt.",
+        "Question": "Ein Angriff hat dich oder eine Kreatur in 30 Fuß getroffen. Auf welche andere Kreatur (nicht den Angreifer) wird der Angriff umgelenkt? Der gleiche Wurf zählt.",
+        "NoTargets": "Keine andere Kreatur innerhalb von 30 Fuß.",
+        "Redirected": "{name} lenkt den Angriff mit der Wolkenrune auf {target} um – gleicher Angriffswurf, der Schaden geht an {target}.",
+        "Used": "{name} nutzt die Wolkenrune."
+      },
+      "fire": {
+        "Name": "Feuerrune",
+        "Passive": "Doppelter Übungsbonus bei Werkzeugen, in denen man geübt ist.",
+        "Active": "Feurige Fesseln.",
+        "DamageFlavor": "{rune} – feurige Fesseln (2W6 Feuer)",
+        "SaveFlavor": "Feuerrune – Stärkerettungswurf SG {dc}",
+        "RepeatFlavor": "Feuerrune – Wiederholungswurf Stärke SG {dc}",
+        "OngoingFlavor": "Feuerrune – {name} brennt in den Fesseln (wird automatisch angewendet)",
+        "Resisted": "{name} widersteht den feurigen Fesseln.",
+        "Failed": "{name} ist in feurigen Fesseln gefangen (festgesetzt, 2W6 Feuer zu Beginn jedes Zugs, Wiederholungswurf am Zugende).",
+        "ConditionName": "{rune}: Feurige Fesseln",
+        "ConditionDescription": "Festgesetzt. Zu Beginn jedes eigenen Zugs 2W6 Feuerschaden. Am Ende jedes Zugs Stärkerettungswurf SG {dc}, bei Erfolg endet es.",
+        "Ended": "{name} befreit sich aus den feurigen Fesseln.",
+        "Used": "{name} nutzt die Feuerrune."
+      },
+      "frost": {
+        "Name": "Frostrune",
+        "Passive": "Vorteil auf Würfe für Mit Tieren umgehen und Einschüchtern.",
+        "Active": "+2 auf Attributs- und Rettungswürfe mit Stärke und Konstitution (10 Minuten).",
+        "Used": "{name} aktiviert die Frostrune: +2 auf Stärke- und Konstitutionswürfe für 10 Minuten."
+      },
+      "stone": {
+        "Name": "Steinrune",
+        "Passive": "Vorteil auf Motiv erkennen, Dunkelsicht 120 Fuß.",
+        "Active": "Trance durch die Steinrune.",
+        "SaveFlavor": "Steinrune – Weisheitsrettungswurf SG {dc}",
+        "RepeatFlavor": "Steinrune – Wiederholungswurf Weisheit SG {dc}",
+        "Resisted": "{name} widersteht der Steinrune.",
+        "Failed": "{name} fällt in eine Trance (bezaubert, kampfunfähig, Bewegungsrate 0; Wiederholungswurf am Zugende).",
+        "ConditionName": "{rune}: Trance",
+        "ConditionDescription": "Bezaubert, kampfunfähig, Bewegungsrate 0. Am Ende jedes Zugs Weisheitsrettungswurf SG {dc}, bei Erfolg endet es.",
+        "Ended": "{name} erwacht aus der Trance der Steinrune.",
+        "Used": "{name} nutzt die Steinrune."
+      },
+      "hill": {
+        "Name": "Hügelrune",
+        "Passive": "Resistenz gegen Giftschaden (Vorteil gegen Vergiftung bitte selbst beachten).",
+        "Active": "Resistenz gegen Wucht-, Stich- und Hiebschaden (1 Minute).",
+        "Used": "{name} aktiviert die Hügelrune: Resistenz gegen Wucht-, Stich- und Hiebschaden für 1 Minute."
+      },
+      "storm": {
+        "Name": "Sturmrune",
+        "Passive": "Vorteil auf Arkane Kunde, kann nicht überrascht werden.",
+        "Active": "Prophetischer Zustand: Als Reaktion Vorteil oder Nachteil auf einen Wurf in 60 Fuß geben (1 Minute).",
+        "Used": "{name} tritt durch die Sturmrune in einen prophetischen Zustand (1 Minute): Als Reaktion Vorteil oder Nachteil auf Angriffe, Rettungs- oder Attributswürfe in 60 Fuß."
+      },
+      "giant": {
+        "Name": "Riesenmacht",
+        "Passive": "",
+        "Active": "Groß, Vorteil auf Stärkewürfe und -rettungswürfe, einmal pro Zug Zusatzschaden (1 Minute).",
+        "Used": "{name} wächst durch Riesenmacht: Vorteil auf Stärkewürfe und -rettungswürfe, einmal pro Zug Zusatzschaden (1 Minute)."
+      }
     }
   }
 }

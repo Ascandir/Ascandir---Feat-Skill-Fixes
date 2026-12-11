@@ -44,7 +44,10 @@ const SETTINGS = {
   SAVAGE_ONCE: "savageOncePerTurn",
   SAVAGE_NAMES: "savageFeatNames",
   GUIDANCE: "guidance",
-  GUIDANCE_NAMES: "guidanceNames"
+  GUIDANCE_NAMES: "guidanceNames",
+  RUNES: "runeKnight",
+  RUNES_SETUP: "runeKnightSetup",
+  RUNES_GIANT: "runeKnightGiantsMight"
 };
 
 const setting = key => game.settings.get(MODULE_ID, key);
@@ -88,6 +91,11 @@ Hooks.once("init", () => {
   // Guidance
   reg(SETTINGS.GUIDANCE, Boolean, true);
   reg(SETTINGS.GUIDANCE_NAMES, String, "Guidance, Führung, Göttliche Führung");
+
+  // Rune Knight
+  reg(SETTINGS.RUNES, Boolean, true);
+  reg(SETTINGS.RUNES_SETUP, Boolean, true);
+  reg(SETTINGS.RUNES_GIANT, Boolean, true);
 });
 
 Hooks.once("ready", () => {
@@ -584,6 +592,8 @@ async function onSocket(data) {
   if ( data?.type === "applyEffect" ) {
     const actor = await fromUuid(data.actorUuid);
     if ( actor ) await applyGuidanceEffect(actor, data.effectData);
+  } else if ( data?.type === "runeSave" ) {
+    await runeSaveAndApply(data);
   }
 }
 
@@ -632,6 +642,400 @@ Hooks.on("dnd5e.renderChatMessage", (message, html) => {
   if ( !isGuidance(item) ) return;
   const root = html instanceof HTMLElement ? html : html?.[0];
   root?.querySelectorAll("effect-application, .effects-tray").forEach(el => el.remove());
+});
+
+/* -------------------------------------------- */
+/*  4) Rune Knight                              */
+/* -------------------------------------------- */
+
+/**
+ * Runen des Rune Knight (Tasha's) und Giant's Might.
+ *  - Passive Wirkung jeder Rune als Effekt auf dem Runen-Merkmal (überträgt sich auf den Charakter).
+ *  - Aktive Wirkung beim Benutzen des Merkmals: Effekte, Rettungswürfe der Ziele, Schaden, Dauer.
+ *  - Fortlaufende Wirkungen (Feuerrune: 2W6 zu Zugbeginn, Wiederholungswürfe am Zugende) laufen beim SL.
+ *  - Optional: Nutzungen (1 pro kurzer Rast, ab Kämpfer 15 zwei) und eine Aktivität einrichten, falls fehlend.
+ */
+
+const RUNE_NAMES = {
+  cloud: ["cloud rune", "wolkenrune"],
+  fire: ["fire rune", "feuerrune"],
+  frost: ["frost rune", "frostrune"],
+  stone: ["stone rune", "steinrune"],
+  hill: ["hill rune", "hügelrune", "huegelrune"],
+  storm: ["storm rune", "sturmrune"],
+  giant: ["giant's might", "giant’s might", "giants might", "riesenmacht", "macht der riesen", "gigantische macht"]
+};
+
+const RUNE_ACTIVATION = {
+  cloud: "reaction", fire: "special", frost: "bonus", stone: "reaction", hill: "bonus", storm: "bonus", giant: "bonus"
+};
+
+function runeKeyOf(item) {
+  if ( !item || (item.type !== "feat") || !setting(SETTINGS.RUNES) ) return null;
+  const name = item.name.toLowerCase();
+  for ( const [key, names] of Object.entries(RUNE_NAMES) ) {
+    if ( (key === "giant") && !setting(SETTINGS.RUNES_GIANT) ) continue;
+    if ( names.some(n => name.includes(n)) ) return key;
+  }
+  return null;
+}
+
+function fighterLevel(actor) {
+  return actor.classes?.fighter?.system?.levels ?? actor.system.details?.level ?? 1;
+}
+
+function runeDC(actor) {
+  return 8 + (actor.system.attributes?.prof ?? 2) + (actor.system.abilities?.con?.mod ?? 0);
+}
+
+function giantDie(actor) {
+  const lvl = fighterLevel(actor);
+  return lvl >= 18 ? "1d10" : (lvl >= 10 ? "1d8" : "1d6");
+}
+
+const runeName = key => loc(`AFC.Runes.${key}.Name`);
+const ch = (key, value, type = "add") => ({ key, value: String(value), type, phase: "initial" });
+
+/* ---------- Passive Wirkungen ---------- */
+
+function passiveChanges(key, actor) {
+  switch ( key ) {
+    case "cloud": return [ch("system.skills.slt.roll.mode", 1), ch("system.skills.dec.roll.mode", 1)];
+    case "frost": return [ch("system.skills.ani.roll.mode", 1), ch("system.skills.itm.roll.mode", 1)];
+    case "stone": return [ch("system.skills.ins.roll.mode", 1), ch("system.attributes.senses.darkvision", 120, "upgrade")];
+    case "hill": return [ch("system.traits.dr.value", "poison")];
+    case "storm": return [ch("system.skills.arc.roll.mode", 1)];
+    case "fire": {
+      // Doppelter Übungsbonus bei Werkzeugen, in denen man geübt ist = Expertise.
+      const tools = actor.system._source?.tools ?? {};
+      return Object.entries(tools).filter(([, t]) => (t?.value ?? 0) >= 1)
+        .map(([k]) => ch(`system.tools.${k}.value`, 2, "upgrade"));
+    }
+    default: return null;
+  }
+}
+
+/** Sorgt dafür, dass jedes Runen-Merkmal genau einen passiven Effekt des Moduls hat (nur SL). */
+async function syncRuneItem(item) {
+  const key = runeKeyOf(item);
+  const actor = item.actor;
+  if ( !key || !actor ) return;
+
+  const changes = passiveChanges(key, actor);
+  const existing = item.effects.filter(e => e.getFlag(MODULE_ID, "runePassive"));
+  if ( changes ) {
+    const data = {
+      name: loc("AFC.Runes.PassiveName", { rune: item.name }),
+      img: item.img,
+      type: "base",
+      transfer: true,
+      disabled: false,
+      description: loc(`AFC.Runes.${key}.Passive`),
+      system: { changes },
+      flags: { [MODULE_ID]: { runePassive: key } }
+    };
+    const [first, ...rest] = existing;
+    if ( rest.length ) await item.deleteEmbeddedDocuments("ActiveEffect", rest.map(e => e.id));
+    if ( !first ) await ActiveEffect.implementation.create(data, { parent: item });
+    else if ( JSON.stringify(first.system.changes.map(c => [c.key, String(c.value), c.type]))
+      !== JSON.stringify(changes.map(c => [c.key, c.value, c.type])) ) {
+      await first.update({ "system.changes": changes, name: data.name });
+    }
+  }
+
+  if ( !setting(SETTINGS.RUNES_SETUP) ) return;
+  const updates = {};
+  if ( !item.system.uses?.max ) {
+    if ( key === "giant" ) {
+      updates["system.uses.max"] = "@prof";
+      updates["system.uses.recovery"] = [{ period: "lr", type: "recoverAll" }];
+    } else {
+      // Ab Kämpfer 15 (Master of Runes) zwei Nutzungen.
+      updates["system.uses.max"] = "1 + floor(@classes.fighter.levels / 15)";
+      updates["system.uses.recovery"] = [{ period: "sr", type: "recoverAll" }];
+    }
+  }
+  if ( !foundry.utils.isEmpty(updates) ) await item.update(updates);
+  if ( item.system.activities && !item.system.activities.size ) {
+    await item.createActivity("utility", {
+      name: runeName(key),
+      activation: { type: RUNE_ACTIVATION[key], value: 1 },
+      consumption: { targets: [{ type: "itemUses", value: "1", target: "" }] }
+    }, { renderSheet: false });
+  }
+}
+
+const syncQueue = new Map();
+function queueRuneSync(actor) {
+  if ( !game.user.isActiveGM || !actor || !setting(SETTINGS.RUNES) ) return;
+  clearTimeout(syncQueue.get(actor.uuid));
+  syncQueue.set(actor.uuid, setTimeout(async () => {
+    syncQueue.delete(actor.uuid);
+    for ( const item of actor.items ) {
+      if ( runeKeyOf(item) ) {
+        try { await syncRuneItem(item); } catch(err) { console.error(`${MODULE_ID} | Rune sync`, err); }
+      }
+    }
+  }, 300));
+}
+
+Hooks.once("ready", () => {
+  if ( !game.user.isActiveGM ) return;
+  for ( const actor of game.actors ) if ( actor.items.some(i => runeKeyOf(i)) ) queueRuneSync(actor);
+});
+Hooks.on("createItem", item => { if ( runeKeyOf(item) || (item.type === "class") ) queueRuneSync(item.actor); });
+Hooks.on("updateItem", (item, changed) => {
+  if ( changed.name || (item.type === "class") ) if ( runeKeyOf(item) || (item.type === "class") ) queueRuneSync(item.actor);
+});
+Hooks.on("updateActor", (actor, changed) => {
+  if ( changed.system?.tools && actor.items.some(i => runeKeyOf(i) === "fire") ) queueRuneSync(actor);
+});
+
+/* ---------- Aktive Wirkungen ---------- */
+
+/** Selbst-Effekt anlegen (ersetzt einen gleichartigen). */
+async function applySelfRuneEffect(actor, item, key, seconds, changes, extra = {}) {
+  const old = actor.effects.filter(e => e.getFlag(MODULE_ID, "runeActive") === key);
+  if ( old.length ) await actor.deleteEmbeddedDocuments("ActiveEffect", old.map(e => e.id));
+  return ActiveEffect.implementation.create(foundry.utils.mergeObject({
+    name: loc("AFC.Runes.ActiveName", { rune: item.name }),
+    img: item.img,
+    origin: item.uuid,
+    type: "base",
+    transfer: false,
+    disabled: false,
+    description: loc(`AFC.Runes.${key}.Active`),
+    duration: { value: seconds, units: "seconds", expiry: "turnStart" },
+    system: { changes },
+    flags: { [MODULE_ID]: { runeActive: key } }
+  }, extra), { parent: actor });
+}
+
+function firstTarget() {
+  const t = Array.from(game.user.targets ?? [])[0];
+  return t?.actor ? t : null;
+}
+
+/** Feuerrune: 2W6 Feuerschaden als normale Schadensnachricht (mit Anwenden-Knöpfen). */
+async function rollRuneDamage(actor, token, formula, flavor) {
+  const TargetsField = dnd5e.dataModels?.chatMessage?.fields?.TargetsField;
+  return CONFIG.Dice.DamageRoll.build({
+    hookNames: ["damage"],
+    rolls: [{ parts: [formula], options: { type: "fire", types: ["fire"] } }]
+  }, { configure: false }, {
+    create: true,
+    data: {
+      flavor,
+      speaker: ChatMessage.implementation.getSpeaker({ actor }),
+      system: { targets: TargetsField && token ? TargetsField.getDescriptors([token]) : [] },
+      type: "damage"
+    }
+  });
+}
+
+/** Rettungswurf des Ziels würfeln und bei Fehlschlag den Zustand anlegen (beim Besitzer oder SL). */
+async function runeSaveAndApply({ targetUuid, rune, dc, casterUuid, itemImg, itemName }) {
+  const target = await fromUuid(targetUuid);
+  const actor = target?.actor ?? target;
+  if ( !actor ) return;
+  const ability = rune === "fire" ? "str" : "wis";
+  const rolls = await actor.rollSavingThrow({ ability, target: dc }, { configure: false },
+    { data: { flavor: loc(`AFC.Runes.${rune}.SaveFlavor`, { dc }) } });
+  const roll = rolls?.[0];
+  if ( !roll ) return;
+  const success = roll.isSuccess ?? (roll.total >= dc);
+  const name = escape(target.name ?? actor.name);
+  if ( success ) {
+    await chatNote(actor, "afc-rune", "fa-shield", loc(`AFC.Runes.${rune}.Resisted`, { name }));
+    return;
+  }
+
+  const changes = [];
+  let statuses = ["restrained"];
+  if ( rune === "stone" ) {
+    statuses = ["charmed", "incapacitated"];
+    for ( const m of ["walk", "fly", "swim", "climb", "burrow"] ) changes.push(ch(`system.attributes.movement.${m}`, 0, "override"));
+  }
+  const old = actor.effects.filter(e => e.getFlag(MODULE_ID, "runeCondition")?.rune === rune);
+  if ( old.length ) await actor.deleteEmbeddedDocuments("ActiveEffect", old.map(e => e.id));
+  await ActiveEffect.implementation.create({
+    name: loc(`AFC.Runes.${rune}.ConditionName`, { rune: itemName }),
+    img: itemImg,
+    origin: casterUuid,
+    type: "base",
+    transfer: false,
+    disabled: false,
+    statuses,
+    description: loc(`AFC.Runes.${rune}.ConditionDescription`, { dc }),
+    duration: { value: 60, units: "seconds", expiry: "turnStart" },
+    system: { changes },
+    flags: { [MODULE_ID]: { runeCondition: { rune, dc, ability, caster: casterUuid } } }
+  }, { parent: actor });
+  await chatNote(actor, "afc-rune", rune === "fire" ? "fa-fire" : "fa-mountain",
+    loc(`AFC.Runes.${rune}.Failed`, { name }));
+}
+
+/** Rettungswurf beim Besitzer des Ziels auslösen, sonst beim SL. */
+async function requestRuneSave(token, rune, caster, item) {
+  const data = {
+    targetUuid: token.document?.uuid ?? token.uuid, rune, dc: runeDC(caster),
+    casterUuid: caster.uuid, itemImg: item.img, itemName: item.name
+  };
+  if ( token.actor?.isOwner ) return runeSaveAndApply(data);
+  if ( !game.users.activeGM ) return ui.notifications.warn(loc("AFC.Runes.NoGM"));
+  game.socket.emit(`module.${MODULE_ID}`, { type: "runeSave", ...data });
+}
+
+/** Wolkenrune: neues Ziel innerhalb von 30 Fuß wählen. */
+async function handleCloudRune(actor, item) {
+  const self = actor.getActiveTokens?.()[0];
+  const tokens = canvas.tokens?.placeables?.filter(t => t.actor && (t !== self) && t.visible) ?? [];
+  const near = self ? tokens.filter(t => {
+    try { return canvas.grid.measurePath([self.center, t.center]).distance <= 30; } catch { return true; }
+  }) : tokens;
+  if ( !near.length ) return ui.notifications.warn(loc("AFC.Runes.cloud.NoTargets"));
+  const options = near.map((t, i) => `<option value="${i}">${escape(t.name)}</option>`).join("");
+  const choice = await DialogV2.wait({
+    window: { title: item.name, icon: "fa-solid fa-cloud" },
+    classes: ["afc-dialog"],
+    position: { width: 380 },
+    content: `<div class="afc-dialog-body"><p>${loc("AFC.Runes.cloud.Question")}</p>
+      <div class="form-group"><label>${loc("AFC.Guidance.Target")}</label><select name="target">${options}</select></div></div>`,
+    buttons: [
+      { action: "ok", label: loc("AFC.Guidance.Apply"), icon: "fa-solid fa-check", default: true,
+        callback: (event, button) => Number(button.form.elements.target.value) },
+      { action: "cancel", label: loc("AFC.Guidance.Cancel"), icon: "fa-solid fa-xmark" }
+    ],
+    rejectClose: false
+  });
+  if ( typeof choice !== "number" ) return;
+  const target = near[choice];
+  await chatNote(actor, "afc-rune", "fa-cloud", loc("AFC.Runes.cloud.Redirected", {
+    name: escape(self?.name ?? actor.name), target: escape(target.name)
+  }));
+}
+
+async function handleRune(key, activity) {
+  const item = activity.item;
+  const actor = item.actor;
+  const name = escape(actor.getActiveTokens?.()[0]?.name ?? actor.name);
+  switch ( key ) {
+    case "frost": {
+      const changes = [];
+      for ( const a of ["str", "con"] ) {
+        changes.push(ch(`system.abilities.${a}.bonuses.check`, 2), ch(`system.abilities.${a}.bonuses.save`, 2));
+      }
+      await applySelfRuneEffect(actor, item, key, 600, changes);
+      break;
+    }
+    case "hill":
+      await applySelfRuneEffect(actor, item, key, 60, ["bludgeoning", "piercing", "slashing"]
+        .map(t => ch("system.traits.dr.value", t)));
+      break;
+    case "storm":
+      await applySelfRuneEffect(actor, item, key, 60, []);
+      break;
+    case "giant": {
+      const token = actor.getActiveTokens?.()[0]?.document;
+      const extra = {};
+      const sizeOk = ["tiny", "sm", "med"].includes(actor.system.traits?.size);
+      if ( token && sizeOk && ((token.width ?? 1) < 2) ) {
+        extra.flags = { [MODULE_ID]: { giantSize: { token: token.uuid, width: token.width, height: token.height } } };
+      }
+      await applySelfRuneEffect(actor, item, key, 60, [
+        ch("system.abilities.str.check.roll.mode", 1), ch("system.abilities.str.save.roll.mode", 1)
+      ], extra);
+      if ( extra.flags && token.isOwner ) await token.update({ width: 2, height: 2 });
+      break;
+    }
+    case "cloud":
+      return handleCloudRune(actor, item);
+    case "fire":
+    case "stone": {
+      const target = firstTarget();
+      if ( !target ) return ui.notifications.warn(loc("AFC.Runes.NeedTarget"));
+      if ( key === "fire" ) {
+        await rollRuneDamage(actor, target, "2d6", loc("AFC.Runes.fire.DamageFlavor", { rune: item.name }));
+      }
+      await requestRuneSave(target, key, actor, item);
+      return;
+    }
+  }
+  await chatNote(actor, "afc-rune", "fa-gem", loc(`AFC.Runes.${key}.Used`, { name }));
+}
+
+Hooks.on("dnd5e.postUseActivity", (activity, usageConfig, results) => {
+  const key = runeKeyOf(activity?.item);
+  if ( !key || !activity.item.actor?.isOwner ) return;
+  handleRune(key, activity).catch(err => console.error(`${MODULE_ID} | Rune`, err));
+  return false; // keine weiteren Aktionen der Original-Aktivität (z. B. doppelte Würfe)
+});
+
+/** Doppelte Knöpfe (Effekte, Schaden, Rettungswurf) auf der Chatkarte eines Runen-Merkmals ausblenden. */
+Hooks.on("dnd5e.renderChatMessage", (message, html) => {
+  if ( !setting(SETTINGS.RUNES) || (message.type !== "usage") ) return;
+  const item = message.getAssociatedItem?.();
+  if ( !runeKeyOf(item) ) return;
+  const root = html instanceof HTMLElement ? html : html?.[0];
+  root?.querySelectorAll("effect-application, .effects-tray, .card-buttons").forEach(el => el.remove());
+});
+
+/** Giant's Might endet: Token-Größe zurücksetzen. */
+Hooks.on("deleteActiveEffect", async (effect, options, userId) => {
+  const size = effect.getFlag(MODULE_ID, "giantSize");
+  if ( !size || (userId !== game.userId) ) return;
+  const token = await fromUuid(size.token);
+  if ( token?.isOwner ) await token.update({ width: size.width ?? 1, height: size.height ?? 1 });
+});
+
+/** Giant's Might: einmal pro Zug zusätzlicher Schaden bei Waffenangriffen. */
+Hooks.on("dnd5e.preRollDamageV2", (config, dialog, message) => {
+  if ( !setting(SETTINGS.RUNES) || !setting(SETTINGS.RUNES_GIANT) ) return;
+  const activity = config.subject;
+  const actor = activity?.actor;
+  if ( !actor || (activity.type !== "attack") ) return;
+  const isWeapon = (activity.item?.type === "weapon") || (activity.attack?.type?.classification === "unarmed");
+  if ( !isWeapon || !actor.effects.some(e => e.getFlag(MODULE_ID, "runeActive") === "giant" && e.active) ) return;
+  const key = currentTurnKey();
+  if ( key && (actor.getFlag(MODULE_ID, "giantTurn") === key) ) return;
+  const roll = config.rolls?.[0];
+  if ( !roll?.parts ) return;
+  roll.parts.push(giantDie(actor));
+  if ( key ) actor.setFlag(MODULE_ID, "giantTurn", key);
+});
+
+/* ---------- Fortlaufende Wirkungen im Kampf (nur SL) ---------- */
+
+Hooks.on("updateCombat", async (combat, changed, options) => {
+  if ( !game.user.isActiveGM || !setting(SETTINGS.RUNES) ) return;
+  if ( !(("turn" in changed) || ("round" in changed)) || (options?.direction === -1) ) return;
+
+  // Ende des vorherigen Zugs: Wiederholungswurf
+  const prev = combat.combatants.get(combat.previous?.combatantId);
+  const prevActor = prev?.actor;
+  if ( prevActor ) {
+    for ( const effect of prevActor.effects.filter(e => e.getFlag(MODULE_ID, "runeCondition")) ) {
+      const { rune, dc, ability } = effect.getFlag(MODULE_ID, "runeCondition");
+      const rolls = await prevActor.rollSavingThrow({ ability, target: dc }, { configure: false },
+        { data: { flavor: loc(`AFC.Runes.${rune}.RepeatFlavor`, { dc }) } });
+      const roll = rolls?.[0];
+      if ( roll && (roll.isSuccess ?? (roll.total >= dc)) ) {
+        await effect.delete();
+        await chatNote(prevActor, "afc-rune", "fa-unlock", loc(`AFC.Runes.${rune}.Ended`, { name: escape(prev.name) }));
+      }
+    }
+  }
+
+  // Beginn des neuen Zugs: Feuerrune 2W6 Feuerschaden
+  const curr = combat.combatant;
+  const currActor = curr?.actor;
+  if ( !currActor ) return;
+  const burning = currActor.effects.find(e => e.getFlag(MODULE_ID, "runeCondition")?.rune === "fire");
+  if ( !burning ) return;
+  const rolls = await rollRuneDamage(currActor, curr.token?.object, "2d6",
+    loc("AFC.Runes.fire.OngoingFlavor", { name: curr.name }));
+  const total = rolls?.reduce((s, r) => s + r.total, 0) ?? 0;
+  if ( total ) await currActor.applyDamage([{ value: total, type: "fire" }]);
 });
 
 /* -------------------------------------------- */

@@ -41,6 +41,25 @@ Einstellungen: an/aus · nur einmal pro Zug (im Kampf) · Talent-Namen (Standard
 
 Einstellungen: an/aus · Zauber-Namen (Standard: „Guidance, Führung, Göttliche Führung“)
 
+### Rune Knight
+Erkannt werden die Merkmale Wolken-, Feuer-, Frost-, Stein-, Hügel- und Sturmrune sowie Riesenmacht (deutsch oder englisch).
+
+| Rune | Passiv (immer aktiv) | Beim Benutzen |
+|---|---|---|
+| Wolkenrune | Vorteil Fingerfertigkeit, Täuschen | Fenster: Angriff auf andere Kreatur in 30 Fuß umlenken |
+| Feuerrune | Expertise bei geübten Werkzeugen | Ziel: 2W6 Feuer + Stärke-RW, sonst festgesetzt; 2W6 Feuer zu Zugbeginn, Wiederholungswurf am Zugende |
+| Frostrune | Vorteil Mit Tieren umgehen, Einschüchtern | +2 auf Stärke-/Konstitutionswürfe und -RW, 10 Minuten |
+| Steinrune | Vorteil Motiv erkennen, Dunkelsicht 120 Fuß | Ziel: Weisheits-RW, sonst bezaubert, kampfunfähig, Bewegung 0; Wiederholungswurf am Zugende |
+| Hügelrune | Resistenz Gift | Resistenz Wucht/Stich/Hieb, 1 Minute |
+| Sturmrune | Vorteil Arkane Kunde | Prophetischer Zustand (Effekt + Hinweis), 1 Minute |
+| Riesenmacht | – | Token groß, Vorteil Stärke, einmal pro Zug +1W6/1W8/1W10 Schaden, 1 Minute |
+
+- Rettungswurf-SG: 8 + Übungsbonus + Konstitutionsmodifikator. Die Rettungswürfe der Ziele würfelt das Modul automatisch (beim SL).
+- Fehlende Nutzungen werden eingerichtet: 1 pro kurzer Rast (ab Kämpfer 15 zwei), Riesenmacht Übungsbonus pro langer Rast.
+- Doppelte Knöpfe von importierten Merkmalen (z. B. Plutonium) werden auf der Chatkarte ausgeblendet.
+
+Einstellungen: Runen an/aus · Nutzungen einrichten · Riesenmacht an/aus
+
 ## Installation
 Manifest-URL in Foundry unter *Module installieren* eintragen:
 

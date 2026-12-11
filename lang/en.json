@@ -50,6 +50,18 @@
       "guidanceNames": {
         "Name": "Guidance: spell names",
         "Hint": "The spell is detected under these names (comma separated). Spells with the identifier \"guidance\" are always detected."
+      },
+      "runeKnight": {
+        "Name": "Rune Knight: runes",
+        "Hint": "Passive effect of every rune as an effect on the feature, active effect on use (effects, target saving throws, damage, duration). Detects Cloud, Fire, Frost, Stone, Hill and Storm Rune (English or German)."
+      },
+      "runeKnightSetup": {
+        "Name": "Rune Knight: set up uses",
+        "Hint": "If a rune feature has no uses or no activity, the module sets them up: 1 per short rest (2 from fighter level 15), Giant's Might proficiency bonus per long rest."
+      },
+      "runeKnightGiantsMight": {
+        "Name": "Rune Knight: Giant's Might",
+        "Hint": "Giant's Might: token becomes Large, advantage on Strength checks and saves, automatic extra damage once per turn (1d6, 1d8 from level 10, 1d10 from 18)."
       }
     },
     "Lethal": {
@@ -90,6 +102,73 @@
       "EffectDescription": "+1d4 on checks with {skill} while the spell lasts.",
       "Applied": "{spell}: {target} gets +1d4 on {skill}.",
       "NoGM": "Guidance could not be applied: a GM must be online for targets you don't own."
+    },
+    "Runes": {
+      "NeedTarget": "Please target the creature first.",
+      "NoGM": "A GM must be online for the saving throw of a target you don't own.",
+      "PassiveName": "{rune} (passive)",
+      "ActiveName": "{rune} (active)",
+      "cloud": {
+        "Name": "Cloud Rune",
+        "Passive": "Advantage on Sleight of Hand and Deception checks.",
+        "Active": "An attack hit is redirected to another creature.",
+        "Question": "An attack hit you or a creature within 30 feet. Which other creature (not the attacker) does the attack target instead? The same roll is used.",
+        "NoTargets": "No other creature within 30 feet.",
+        "Redirected": "{name} redirects the attack with the Cloud Rune to {target} – same attack roll, the damage goes to {target}.",
+        "Used": "{name} uses the Cloud Rune."
+      },
+      "fire": {
+        "Name": "Fire Rune",
+        "Passive": "Double proficiency bonus on checks with proficient tools.",
+        "Active": "Fiery shackles.",
+        "DamageFlavor": "{rune} – fiery shackles (2d6 fire)",
+        "SaveFlavor": "Fire Rune – Strength saving throw DC {dc}",
+        "RepeatFlavor": "Fire Rune – repeat Strength save DC {dc}",
+        "OngoingFlavor": "Fire Rune – {name} burns in the shackles (applied automatically)",
+        "Resisted": "{name} resists the fiery shackles.",
+        "Failed": "{name} is caught in fiery shackles (restrained, 2d6 fire at the start of each turn, repeat save at the end of each turn).",
+        "ConditionName": "{rune}: Fiery Shackles",
+        "ConditionDescription": "Restrained. 2d6 fire damage at the start of each of its turns. Strength save DC {dc} at the end of each of its turns, ends on a success.",
+        "Ended": "{name} breaks free of the fiery shackles.",
+        "Used": "{name} uses the Fire Rune."
+      },
+      "frost": {
+        "Name": "Frost Rune",
+        "Passive": "Advantage on Animal Handling and Intimidation checks.",
+        "Active": "+2 to ability checks and saving throws using Strength or Constitution (10 minutes).",
+        "Used": "{name} invokes the Frost Rune: +2 to Strength and Constitution checks and saves for 10 minutes."
+      },
+      "stone": {
+        "Name": "Stone Rune",
+        "Passive": "Advantage on Insight checks, darkvision 120 feet.",
+        "Active": "Stone Rune trance.",
+        "SaveFlavor": "Stone Rune – Wisdom saving throw DC {dc}",
+        "RepeatFlavor": "Stone Rune – repeat Wisdom save DC {dc}",
+        "Resisted": "{name} resists the Stone Rune.",
+        "Failed": "{name} falls into a trance (charmed, incapacitated, speed 0; repeat save at the end of each turn).",
+        "ConditionName": "{rune}: Trance",
+        "ConditionDescription": "Charmed, incapacitated, speed 0. Wisdom save DC {dc} at the end of each of its turns, ends on a success.",
+        "Ended": "{name} wakes from the Stone Rune trance.",
+        "Used": "{name} uses the Stone Rune."
+      },
+      "hill": {
+        "Name": "Hill Rune",
+        "Passive": "Resistance to poison damage (advantage against being poisoned is not automated).",
+        "Active": "Resistance to bludgeoning, piercing and slashing damage (1 minute).",
+        "Used": "{name} invokes the Hill Rune: resistance to bludgeoning, piercing and slashing damage for 1 minute."
+      },
+      "storm": {
+        "Name": "Storm Rune",
+        "Passive": "Advantage on Arcana checks, can't be surprised.",
+        "Active": "Prophetic state: as a reaction grant advantage or disadvantage on a roll within 60 feet (1 minute).",
+        "Used": "{name} enters a prophetic state through the Storm Rune (1 minute): as a reaction, advantage or disadvantage on attacks, saves or checks within 60 feet."
+      },
+      "giant": {
+        "Name": "Giant's Might",
+        "Passive": "",
+        "Active": "Large, advantage on Strength checks and saves, extra damage once per turn (1 minute).",
+        "Used": "{name} grows with Giant's Might: advantage on Strength checks and saves, extra damage once per turn (1 minute)."
+      }
     }
   }
 }
