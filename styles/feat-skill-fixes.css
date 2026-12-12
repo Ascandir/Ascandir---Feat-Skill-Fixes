@@ -44,7 +44,8 @@
 
 .afc-chat-note.afc-fortitude,
 .afc-chat-note.afc-guidance,
-.afc-chat-note.afc-rune {
+.afc-chat-note.afc-rune,
+.afc-chat-note.afc-truestrike {
   display: flex;
   align-items: center;
   gap: 6px;

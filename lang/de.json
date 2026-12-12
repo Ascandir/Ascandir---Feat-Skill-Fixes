@@ -62,6 +62,14 @@
       "runeKnightGiantsMight": {
         "Name": "Rune Knight: Riesenmacht",
         "Hint": "Riesenmacht (Giant's Might): Token wird groß, Vorteil auf Stärkewürfe und -rettungswürfe, einmal pro Zug automatisch Zusatzschaden (1W6, ab Stufe 10 1W8, ab 18 1W10)."
+      },
+      "trueStrike": {
+        "Name": "True Strike: mit der Waffe angreifen",
+        "Hint": "Ersetzt den Ablauf von dnd5e: Nach dem Wirken wählt man Waffe und Schadensart, danach greift man direkt mit der Waffe an – Angriff und Schaden mit dem Zauberattribut, ab Stufe 5/11/17 zusätzlich 1W6/2W6/3W6 gleißend."
+      },
+      "trueStrikeNames": {
+        "Name": "True Strike: Zauber-Namen",
+        "Hint": "Unter diesen Namen (durch Komma getrennt) wird der Zauber erkannt. Zauber mit der Kennung „true-strike“ werden immer erkannt."
       }
     },
     "Lethal": {
@@ -169,6 +177,16 @@
         "Active": "Groß, Vorteil auf Stärkewürfe und -rettungswürfe, einmal pro Zug Zusatzschaden (1 Minute).",
         "Used": "{name} wächst durch Riesenmacht: Vorteil auf Stärkewürfe und -rettungswürfe, einmal pro Zug Zusatzschaden (1 Minute)."
       }
+    },
+    "TrueStrike": {
+      "Weapon": "Waffe",
+      "DamageType": "Schadensart",
+      "NotEquipped": "nicht ausgerüstet",
+      "Info": "Angriff und Schaden nutzen {ability} statt Stärke oder Geschicklichkeit.",
+      "Extra": "Zusätzlich {dice} gleißender Schaden.",
+      "Attack": "Angreifen",
+      "NoWeapon": "Keine Waffe mit Angriff im Inventar.",
+      "Cast": "{name} wirkt {spell} mit {weapon} – Schaden: {type}."
     }
   }
 }

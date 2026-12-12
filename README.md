@@ -60,6 +60,14 @@ Erkannt werden die Merkmale Wolken-, Feuer-, Frost-, Stein-, Hügel- und Sturmru
 
 Einstellungen: Runen an/aus · Nutzungen einrichten · Riesenmacht an/aus
 
+### True Strike
+- Zauber wirken → Fenster: **Waffe** (ausgerüstete zuerst, die letzte ist vorausgewählt) und **Schadensart** (Schadensart der Waffe oder gleißend).
+- Danach startet direkt der normale Angriff der Waffe (inkl. Munition). Angriff und Schaden nutzen das Zauberattribut.
+- Ab Stufe 5/11/17 zusätzlich 1W6/2W6/3W6 gleißender Schaden.
+- Die Waffe heißt kurz „… (True Strike)“; das verschwindet nach dem Schadenswurf, bei einem Fehlschlag oder am Zugende.
+
+Einstellungen: an/aus · Zauber-Namen
+
 ## Installation
 Manifest-URL in Foundry unter *Module installieren* eintragen:
 

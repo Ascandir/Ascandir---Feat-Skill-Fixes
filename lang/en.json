@@ -62,6 +62,14 @@
       "runeKnightGiantsMight": {
         "Name": "Rune Knight: Giant's Might",
         "Hint": "Giant's Might: token becomes Large, advantage on Strength checks and saves, automatic extra damage once per turn (1d6, 1d8 from level 10, 1d10 from 18)."
+      },
+      "trueStrike": {
+        "Name": "True Strike: attack with your weapon",
+        "Hint": "Replaces the dnd5e flow: after casting you choose weapon and damage type, then attack directly with the weapon – attack and damage use the spellcasting ability, plus 1d6/2d6/3d6 radiant from level 5/11/17."
+      },
+      "trueStrikeNames": {
+        "Name": "True Strike: spell names",
+        "Hint": "The spell is detected under these names (comma separated). Spells with the identifier \"true-strike\" are always detected."
       }
     },
     "Lethal": {
@@ -169,6 +177,16 @@
         "Active": "Large, advantage on Strength checks and saves, extra damage once per turn (1 minute).",
         "Used": "{name} grows with Giant's Might: advantage on Strength checks and saves, extra damage once per turn (1 minute)."
       }
+    },
+    "TrueStrike": {
+      "Weapon": "Weapon",
+      "DamageType": "Damage type",
+      "NotEquipped": "not equipped",
+      "Info": "Attack and damage use {ability} instead of Strength or Dexterity.",
+      "Extra": "Plus {dice} radiant damage.",
+      "Attack": "Attack",
+      "NoWeapon": "No weapon with an attack in the inventory.",
+      "Cast": "{name} casts {spell} with {weapon} – damage: {type}."
     }
   }
 }

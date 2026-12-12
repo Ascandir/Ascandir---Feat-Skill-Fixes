@@ -20,6 +20,8 @@
  *    - Bei „Ja“ wird der Schaden zweimal gewürfelt, der höhere Wurf zählt. Beide Ergebnisse stehen im Chat.
  *    - Optional nur einmal pro Zug (im Kampf).
  *
+ * 3) Guidance / 4) Rune Knight / 5) True Strike (siehe jeweiligen Abschnitt)
+ *
  * 3) Guidance
  *    - Ersetzt die 18 Einzel-Effekte durch eine Auswahl: eine Fertigkeit, ein Ziel, ein Effekt (+1W4),
  *      an die Konzentration gebunden.
@@ -47,7 +49,9 @@ const SETTINGS = {
   GUIDANCE_NAMES: "guidanceNames",
   RUNES: "runeKnight",
   RUNES_SETUP: "runeKnightSetup",
-  RUNES_GIANT: "runeKnightGiantsMight"
+  RUNES_GIANT: "runeKnightGiantsMight",
+  TRUESTRIKE: "trueStrike",
+  TRUESTRIKE_NAMES: "trueStrikeNames"
 };
 
 const setting = key => game.settings.get(MODULE_ID, key);
@@ -96,6 +100,10 @@ Hooks.once("init", () => {
   reg(SETTINGS.RUNES, Boolean, true);
   reg(SETTINGS.RUNES_SETUP, Boolean, true);
   reg(SETTINGS.RUNES_GIANT, Boolean, true);
+
+  // True Strike
+  reg(SETTINGS.TRUESTRIKE, Boolean, true);
+  reg(SETTINGS.TRUESTRIKE_NAMES, String, "True Strike, Wahrer Schlag, Zielsicherer Schlag, Treffsicherer Schlag");
 });
 
 Hooks.once("ready", () => {
@@ -1036,6 +1044,205 @@ Hooks.on("updateCombat", async (combat, changed, options) => {
     loc("AFC.Runes.fire.OngoingFlavor", { name: curr.name }));
   const total = rolls?.reduce((s, r) => s + r.total, 0) ?? 0;
   if ( total ) await currActor.applyDamage([{ value: total, type: "fire" }]);
+});
+
+/* -------------------------------------------- */
+/*  5) True Strike                              */
+/* -------------------------------------------- */
+
+/**
+ * True Strike (Regeln 2024) „in richtig“:
+ *  1. Zauber wirken → Fenster: Waffe wählen (ausgerüstete zuerst) und Schadensart (Waffenart oder gleißend).
+ *  2. Die Waffe bekommt kurz eine Verzauberung: Angriff und Schaden nutzen das Zauberattribut.
+ *  3. Die normale Angriffsaktivität der Waffe startet (inkl. Munition, Tödlich/Nicht-tödlich usw.).
+ *  4. Beim Schadenswurf: gewählte Schadensart + Zusatzschaden gleißend ab Stufe 5/11/17 (1W6/2W6/3W6).
+ *  5. Die Verzauberung verschwindet nach dem Schadenswurf, bei einem Fehlschlag, am Zugende oder nach 5 Minuten.
+ */
+
+function isTrueStrike(item) {
+  if ( !item || (item.type !== "spell") || !setting(SETTINGS.TRUESTRIKE) ) return false;
+  if ( item.system?.identifier === "true-strike" ) return true;
+  const names = String(setting(SETTINGS.TRUESTRIKE_NAMES) ?? "")
+    .split(",").map(s => s.trim().toLowerCase()).filter(Boolean);
+  return names.includes(item.name.trim().toLowerCase());
+}
+
+function casterLevel(actor) {
+  return actor.system.details?.level ?? actor.system.details?.spellLevel ?? Math.floor(actor.system.details?.cr ?? 0);
+}
+
+function trueStrikeDice(actor) {
+  const lvl = casterLevel(actor);
+  return lvl >= 17 ? 3 : (lvl >= 11 ? 2 : (lvl >= 5 ? 1 : 0));
+}
+
+function spellAbility(spell) {
+  const actor = spell.actor;
+  const avail = spell.system.availableAbilities;
+  return spell.system.ability
+    || (avail?.size ? avail.first?.() ?? Array.from(avail)[0] : null)
+    || actor.system.attributes?.spellcasting
+    || "int";
+}
+
+const damageTypeLabel = t => game.i18n.localize(CONFIG.DND5E.damageTypes[t]?.label ?? t);
+const trueStrikeEffects = item => item.effects.filter(e => e.getFlag(MODULE_ID, "trueStrike"));
+
+async function removeTrueStrike(item) {
+  const effects = item ? trueStrikeEffects(item) : [];
+  if ( effects.length && item.isOwner ) await item.deleteEmbeddedDocuments("ActiveEffect", effects.map(e => e.id));
+}
+
+async function askTrueStrike(spell, weapons) {
+  const last = game.user.getFlag(MODULE_ID, "trueStrikeWeapon");
+  const ability = spellAbility(spell);
+  const abilityLabel = CONFIG.DND5E.abilities[ability]?.label ?? ability;
+  const dice = trueStrikeDice(spell.actor);
+  const weaponOptions = weapons.map((w, i) => `<option value="${i}" ${w.id === last ? "selected" : ""}>${
+    escape(w.name)}${w.system.equipped ? "" : ` (${loc("AFC.TrueStrike.NotEquipped")})`}</option>`).join("");
+
+  // Schadensarten pro Waffe (Waffenart + gleißend), werden beim Waffenwechsel neu befüllt.
+  const typesFor = w => {
+    const base = Array.from(w.system.damage?.base?.types ?? []);
+    return [...new Set([...base, "radiant"])];
+  };
+  const typeOptions = w => typesFor(w).map(t => `<option value="${t}">${escape(damageTypeLabel(t))}</option>`).join("");
+  const initial = weapons[Math.max(0, weapons.findIndex(w => w.id === last))] ?? weapons[0];
+
+  const targets = targetNames();
+  return DialogV2.wait({
+    window: { title: spell.name, icon: "fa-solid fa-crosshairs" },
+    classes: ["afc-dialog"],
+    position: { width: 400 },
+    content: `<div class="afc-dialog-body">
+        <p class="afc-dialog-item"><img src="${spell.img}" alt=""> <strong>${escape(spell.name)}</strong></p>
+        ${targets.length ? `<p class="afc-dialog-targets"><i class="fa-solid fa-crosshairs"></i> ${targets.map(escape).join(", ")}</p>` : ""}
+        <div class="form-group"><label>${loc("AFC.TrueStrike.Weapon")}</label>
+          <select name="weapon">${weaponOptions}</select></div>
+        <div class="form-group"><label>${loc("AFC.TrueStrike.DamageType")}</label>
+          <select name="type">${typeOptions(initial)}</select></div>
+        <p class="hint">${loc("AFC.TrueStrike.Info", { ability: game.i18n.localize(abilityLabel) })}${
+          dice ? " " + loc("AFC.TrueStrike.Extra", { dice: `${dice}W6` }) : ""}</p>
+      </div>`,
+    render: (event, dialog) => {
+      const form = dialog.element.querySelector("form") ?? dialog.element;
+      const ws = form.querySelector("select[name=weapon]");
+      const ts = form.querySelector("select[name=type]");
+      ws?.addEventListener("change", () => { ts.innerHTML = typeOptions(weapons[Number(ws.value)]); });
+    },
+    buttons: [
+      {
+        action: "ok", label: loc("AFC.TrueStrike.Attack"), icon: "fa-solid fa-khanda", default: true,
+        callback: (event, button) => ({
+          weapon: weapons[Number(button.form.elements.weapon.value)],
+          type: button.form.elements.type.value
+        })
+      },
+      { action: "cancel", label: loc("AFC.Guidance.Cancel"), icon: "fa-solid fa-xmark" }
+    ],
+    rejectClose: false
+  }).then(r => ((r && (typeof r === "object")) ? r : null));
+}
+
+async function handleTrueStrike(spell) {
+  const actor = spell.actor;
+  const weapons = actor.items
+    .filter(i => (i.type === "weapon") && i.system.activities?.some(a => a.type === "attack"))
+    .sort((a, b) => (Number(!!b.system.equipped) - Number(!!a.system.equipped)) || a.name.localeCompare(b.name));
+  if ( !weapons.length ) return ui.notifications.warn(loc("AFC.TrueStrike.NoWeapon"));
+
+  const choice = await askTrueStrike(spell, weapons);
+  if ( !choice?.weapon ) return;
+  const weapon = choice.weapon;
+  await game.user.setFlag(MODULE_ID, "trueStrikeWeapon", weapon.id);
+
+  const ability = spellAbility(spell);
+  const dice = trueStrikeDice(actor);
+  const baseTypes = Array.from(weapon.system.damage?.base?.types ?? []);
+  const radiant = (choice.type === "radiant") && !baseTypes.includes("radiant");
+
+  // Kurzzeitige Verzauberung: Angriff und Schaden mit dem Zauberattribut.
+  await removeTrueStrike(weapon);
+  await ActiveEffect.implementation.create({
+    name: spell.name,
+    img: spell.img,
+    origin: spell.uuid,
+    type: "enchantment",
+    transfer: true,
+    disabled: false,
+    system: {
+      changes: [
+        { key: "activities[attack].attack.ability", value: ability, type: "override", phase: "initial" },
+        { key: "name", value: `{} (${spell.name})`, type: "override", phase: "initial" }
+      ]
+    },
+    flags: { [MODULE_ID]: { trueStrike: { type: choice.type, radiant, dice, spell: spell.uuid, created: Date.now() } } }
+  }, { parent: weapon });
+
+  const name = escape(actor.getActiveTokens?.()[0]?.name ?? actor.name);
+  await chatNote(actor, "afc-truestrike", "fa-crosshairs", loc("AFC.TrueStrike.Cast", {
+    name, spell: escape(spell.name), weapon: escape(weapon.name), type: escape(damageTypeLabel(choice.type))
+  }) + (dice ? " " + loc("AFC.TrueStrike.Extra", { dice: `${dice}W6` }) : ""));
+
+  // Sicherheitsnetz: nach 5 Minuten wieder entfernen.
+  setTimeout(() => {
+    const fresh = actor.items.get(weapon.id);
+    if ( fresh ) removeTrueStrike(fresh).catch(() => {});
+  }, 5 * 60 * 1000);
+
+  const attack = weapon.system.activities.find(a => a.type === "attack");
+  await attack.use();
+}
+
+/** Den eigentlichen Zauber abfangen: statt der Verzauberungs-Aktivität von dnd5e unser Ablauf. */
+Hooks.on("dnd5e.preUseActivity", (activity) => {
+  const item = activity?.item;
+  if ( !isTrueStrike(item) || !item.actor?.isOwner ) return;
+  handleTrueStrike(item).catch(err => console.error(`${MODULE_ID} | True Strike`, err));
+  return false;
+});
+
+/** Schadenswurf: gewählte Schadensart und Zusatzschaden gleißend. */
+Hooks.on("dnd5e.preRollDamageV2", (config) => {
+  const item = config.subject?.item;
+  if ( !item ) return;
+  const effect = trueStrikeEffects(item)[0];
+  const ts = effect?.getFlag(MODULE_ID, "trueStrike");
+  if ( !ts || !config.rolls?.length ) return;
+  const base = config.rolls[0];
+  if ( ts.radiant ) {
+    base.options ??= {};
+    base.options.type = "radiant";
+    base.options.types = ["radiant"];
+  }
+  if ( ts.dice > 0 ) {
+    config.rolls.push({
+      parts: [`${ts.dice}d6`],
+      options: { type: "radiant", types: ["radiant"], properties: base.options?.properties ?? [] }
+    });
+  }
+});
+
+/** Nach dem Schadenswurf ist True Strike verbraucht. */
+Hooks.on("dnd5e.rollDamageV2", (rolls, data) => {
+  const item = data?.subject?.item;
+  if ( item && trueStrikeEffects(item).length ) removeTrueStrike(item).catch(() => {});
+});
+
+/** Daneben: ebenfalls verbraucht. */
+Hooks.on("dnd5e.rollAttackV2", (rolls, data) => {
+  const item = data?.subject?.item;
+  if ( !item || !trueStrikeEffects(item).length ) return;
+  const roll = rolls?.[0];
+  if ( roll?.isFailure ) removeTrueStrike(item).catch(() => {});
+});
+
+/** Zugende im Kampf: übrig gebliebene True-Strike-Verzauberungen entfernen (SL). */
+Hooks.on("updateCombat", (combat, changed, options) => {
+  if ( !game.user.isActiveGM || !(("turn" in changed) || ("round" in changed)) ) return;
+  const prev = combat.combatants.get(combat.previous?.combatantId)?.actor;
+  if ( !prev ) return;
+  for ( const item of prev.items ) if ( trueStrikeEffects(item).length ) removeTrueStrike(item).catch(() => {});
 });
 
 /* -------------------------------------------- */
