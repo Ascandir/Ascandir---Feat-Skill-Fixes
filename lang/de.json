@@ -68,16 +68,16 @@
         "Hint": "Ersetzt den Ablauf von dnd5e: Nach dem Wirken wählt man Waffe und Schadensart, danach greift man direkt mit der Waffe an – Angriff und Schaden mit dem Zauberattribut, ab Stufe 5/11/17 zusätzlich 1W6/2W6/3W6 gleißend."
       },
       "trueStrikeNames": {
-        "Name": "True Strike: Zauber-Namen",      "eldritchBlast": {
+        "Name": "True Strike: Zauber-Namen",
+        "Hint": "Unter diesen Namen (durch Komma getrennt) wird der Zauber erkannt. Zauber mit der Kennung „true-strike“ werden immer erkannt."
+      },
+      "eldritchBlast": {
         "Name": "Eldritch Blast: mehrere Strahlen",
         "Hint": "Beim Angriff mit Eldritch Blast erinnert das Modul daran, wie viele Strahlen du hast (abhängig von deiner Stufe), und würfelt die Angriffe automatisch. Bei 1 Ziel gehen alle Strahlen auf dieses Ziel. Bei so vielen Zielen wie Strahlen je 1 Strahl pro Ziel. Bei 2+ Zielen, aber weniger als Strahlen, wählst du die Verteilung."
       },
       "eldritchBlastNames": {
         "Name": "Eldritch Blast: Zauber-Namen",
         "Hint": "Unter diesen Namen (durch Komma getrennt) wird der Zauber erkannt. Zauber mit der Kennung \"eldritch-blast\" werden immer erkannt."
-      },
-
-        "Hint": "Unter diesen Namen (durch Komma getrennt) wird der Zauber erkannt. Zauber mit der Kennung „true-strike“ werden immer erkannt."
       }
     },
     "Lethal": {
@@ -186,7 +186,17 @@
         "Used": "{name} wächst durch Riesenmacht: Vorteil auf Stärkewürfe und -rettungswürfe, einmal pro Zug Zusatzschaden (1 Minute)."
       }
     },
-    "TrueStrike": {    "Eldritch": {
+    "TrueStrike": {
+      "Weapon": "Waffe",
+      "DamageType": "Schadensart",
+      "NotEquipped": "nicht ausgerüstet",
+      "Info": "Angriff und Schaden nutzen {ability} statt Stärke oder Geschicklichkeit.",
+      "Extra": "Zusätzlich {dice} gleißender Schaden.",
+      "Attack": "Angreifen",
+      "NoWeapon": "Keine Waffe mit Angriff im Inventar.",
+      "Cast": "{name} wirkt {spell} mit {weapon} – Schaden: {type}."
+    },
+    "Eldritch": {
       "Title": "Eldritch Blast",
       "Distribute": "Du hast {beams} Strahlen, aber {targets} Ziele. Wähle, wie viele Strahlen auf jedes Ziel gehen (Summe muss {beams} sein).",
       "Sum": "Verteilt: {sum} / {beams}",
@@ -196,16 +206,6 @@
       "TooMany": "Eldritch Blast: Zu viele Ziele ({targets}, aber nur {beams} Strahl(en)). Bitte höchstens {beams} Ziel(e) auswählen.",
       "Reminder": "{name} feuert Eldritch Blast: {beams} Strahl(en) (Stufe {level}).",
       "Badge": "Strahl {beam}/{beams}"
-    },
-
-      "Weapon": "Waffe",
-      "DamageType": "Schadensart",
-      "NotEquipped": "nicht ausgerüstet",
-      "Info": "Angriff und Schaden nutzen {ability} statt Stärke oder Geschicklichkeit.",
-      "Extra": "Zusätzlich {dice} gleißender Schaden.",
-      "Attack": "Angreifen",
-      "NoWeapon": "Keine Waffe mit Angriff im Inventar.",
-      "Cast": "{name} wirkt {spell} mit {weapon} – Schaden: {type}."
     }
   }
 }

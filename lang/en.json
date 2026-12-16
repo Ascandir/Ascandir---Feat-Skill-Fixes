@@ -72,8 +72,8 @@
         "Hint": "The spell is detected under these names (comma separated). Spells with the identifier \"true-strike\" are always detected."
       },
       "eldritchBlast": {
-        "Name": "Eldritch Blast: multi-beam attacks",
-        "Hint": "When attacking with Eldritch Blast, the module reminds you how many beams you get (by your level) and rolls the attacks automatically. With 1 target all beams hit that target. With as many targets as beams, one beam per target. With 2+ targets but fewer than beams, you choose the distribution."
+        "Name": "Eldritch Blast: multiple beams",
+        "Hint": "When attacking with Eldritch Blast the module reminds you how many beams you have (based on your level) and rolls the attacks automatically. 1 target: all beams hit that target. As many targets as beams: 1 beam per target. 2+ targets but fewer than beams: you choose the distribution."
       },
       "eldritchBlastNames": {
         "Name": "Eldritch Blast: spell names",
@@ -186,7 +186,17 @@
         "Used": "{name} grows with Giant's Might: advantage on Strength checks and saves, extra damage once per turn (1 minute)."
       }
     },
-    "TrueStrike": {    "Eldritch": {
+    "TrueStrike": {
+      "Weapon": "Weapon",
+      "DamageType": "Damage type",
+      "NotEquipped": "not equipped",
+      "Info": "Attack and damage use {ability} instead of Strength or Dexterity.",
+      "Extra": "Plus {dice} radiant damage.",
+      "Attack": "Attack",
+      "NoWeapon": "No weapon with an attack in the inventory.",
+      "Cast": "{name} casts {spell} with {weapon} – damage: {type}."
+    },
+    "Eldritch": {
       "Title": "Eldritch Blast",
       "Distribute": "You have {beams} beams but {targets} targets. Choose how many beams go to each target (total must be {beams}).",
       "Sum": "Assigned: {sum} / {beams}",
@@ -196,16 +206,6 @@
       "TooMany": "Eldritch Blast: too many targets ({targets}, but only {beams} beam(s)). Please select at most {beams} target(s).",
       "Reminder": "{name} fires Eldritch Blast: {beams} beam(s) (level {level}).",
       "Badge": "Beam {beam}/{beams}"
-    },
-
-      "Weapon": "Weapon",
-      "DamageType": "Damage type",
-      "NotEquipped": "not equipped",
-      "Info": "Attack and damage use {ability} instead of Strength or Dexterity.",
-      "Extra": "Plus {dice} radiant damage.",
-      "Attack": "Attack",
-      "NoWeapon": "No weapon with an attack in the inventory.",
-      "Cast": "{name} casts {spell} with {weapon} – damage: {type}."
     }
   }
 }

@@ -1,0 +1,59 @@
+name: Test-Release
+
+# Baut bei jedem Push auf einen Branch AUSSER main ein Test-Paket als Pre-Release "test-<branch>".
+# Pre-Releases sind nie "latest" - normale Installationen bekommen davon nichts mit.
+# Im Test-Foundry einmalig installieren über:
+#   https://github.com/<repo>/releases/download/test-<branch>/module.json
+# Danach reicht in Foundry "Update" - die Versionsnummer wird automatisch hochgezählt.
+on:
+  push:
+    branches-ignore: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: test-release-${{ github.ref_name }}
+  cancel-in-progress: true
+
+jobs:
+  test-release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Test-Paket bauen
+        run: |
+          BR="${GITHUB_REF_NAME}"
+          SAFE=$(printf '%s' "$BR" | tr -c 'A-Za-z0-9._-' '-')
+          TAG="test-$SAFE"
+          BASE=$(jq -r .version module.json)
+          VERSION="$BASE.$GITHUB_RUN_NUMBER"
+          URL="https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG"
+          ID=$(jq -r .id module.json)
+          OUT="dist/$ID"
+          mkdir -p "$OUT/scripts"
+          cp -r README.md lang styles "$OUT/"
+          cp scripts/main.js "$OUT/scripts/main-$VERSION.js"
+          jq --arg v "$VERSION" --arg m "$URL/module.json" --arg d "$URL/$ID.zip" --arg b "$BR" \
+            '.version = $v | .esmodules = ["scripts/main-\($v).js"] | .manifest = $m | .download = $d | .title = (.title + " [TEST " + $b + "]")' \
+            module.json > "$OUT/module.json"
+          cp "$OUT/module.json" module-test.json
+          (cd dist && zip -qr "../$ID.zip" "$ID")
+          { echo "TAG=$TAG"; echo "VERSION=$VERSION"; echo "URL=$URL"; echo "ID=$ID"; } >> "$GITHUB_ENV"
+
+      - name: Pre-Release veröffentlichen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete "$TAG" -R "$GITHUB_REPOSITORY" -y --cleanup-tag 2>/dev/null || true
+          sleep 3
+          mv module-test.json module.json
+          gh release create "$TAG" -R "$GITHUB_REPOSITORY" --prerelease --target "$GITHUB_SHA" \
+            --title "TEST ${GITHUB_REF_NAME} – $VERSION" \
+            --notes "Test-Version vom Branch \`${GITHUB_REF_NAME}\` (Commit ${GITHUB_SHA::7}). Nur für den Test-Foundry!
+
+          **Manifest-URL zum Installieren:** $URL/module.json" \
+            module.json "$ID.zip"
+          echo "::notice title=Manifest-URL::$URL/module.json"
