@@ -51,7 +51,9 @@ const SETTINGS = {
   RUNES_SETUP: "runeKnightSetup",
   RUNES_GIANT: "runeKnightGiantsMight",
   TRUESTRIKE: "trueStrike",
-  TRUESTRIKE_NAMES: "trueStrikeNames"
+  TRUESTRIKE_NAMES: "trueStrikeNames",
+  ELDRITCH: "eldritchBlast",
+  ELDRITCH_NAMES: "eldritchBlastNames"
 };
 
 const setting = key => game.settings.get(MODULE_ID, key);
@@ -104,6 +106,9 @@ Hooks.once("init", () => {
   // True Strike
   reg(SETTINGS.TRUESTRIKE, Boolean, true);
   reg(SETTINGS.TRUESTRIKE_NAMES, String, "True Strike, Wahrer Schlag, Zielsicherer Schlag, Treffsicherer Schlag");
+
+  reg(SETTINGS.ELDRITCH, Boolean, true);
+  reg(SETTINGS.ELDRITCH_NAMES, String, "Eldritch Blast, Schauriger Strahl, Hexenfeuer");
 });
 
 Hooks.once("ready", () => {
@@ -190,16 +195,149 @@ async function askLethal(activity) {
   return null;
 }
 
-/** Umhüllt AttackActivity#rollAttack, damit vor dem Angriffswurf gefragt wird. */
+/* -------------------------------------------- */
+/*  Eldritch Blast                              */
+/* -------------------------------------------- */
+
+function isEldritchBlastItem(item) {
+  if ( !item || (item.type !== "spell") || !setting(SETTINGS.ELDRITCH) ) return false;
+  if ( item.system?.identifier === "eldritch-blast" ) return true;
+  const names = String(setting(SETTINGS.ELDRITCH_NAMES) ?? "")
+    .split(",").map(s => s.trim().toLowerCase()).filter(Boolean);
+  return names.includes(item.name.trim().toLowerCase());
+}
+
+function eldritchBeamCount(actor) {
+  const lvl = actor?.system?.details?.level ?? 0;
+  if ( lvl >= 17 ) return 4;
+  if ( lvl >= 11 ) return 3;
+  if ( lvl >= 5 ) return 2;
+  return 1;
+}
+
+async function askEldritchDistribution(activity, targets, beams) {
+  const rows = targets.map((t, i) => `<div class="form-group"><label>${escape(t.name)}</label>
+    <select name="beam-${i}">${Array.from({length: beams}, (_, n) => n + 1)
+      .map(n => `<option value="${n}" ${n === 1 ? "selected" : ""}>${n}</option>`).join("")}</select></div>`).join("");
+  const result = await DialogV2.wait({
+    window: { title: loc("AFC.Eldritch.Title"), icon: "fa-solid fa-bolt" },
+    classes: ["afc-dialog"],
+    position: { width: 400 },
+    content: `<div class="afc-dialog-body">
+        <p class="afc-dialog-item"><img src="${activity.item.img}" alt=""> <strong>${escape(activity.item.name)}</strong></p>
+        <p>${loc("AFC.Eldritch.Distribute", { beams, targets: targets.length })}</p>
+        ${rows}
+        <p class="hint afc-eldritch-sum" data-beams="${beams}"></p>
+      </div>`,
+    render: (event, dialog) => {
+      const form = dialog.element.querySelector("form") ?? dialog.element;
+      const hint = form.querySelector(".afc-eldritch-sum");
+      const selects = () => Array.from(form.querySelectorAll("select[name^='beam-']"));
+      const update = () => {
+        const sum = selects().reduce((s, el) => s + Number(el.value), 0);
+        if ( hint ) {
+          hint.textContent = loc("AFC.Eldritch.Sum", { sum, beams });
+          hint.style.color = (sum === beams) ? "" : "var(--color-level-error, #c44)";
+        }
+      };
+      selects().forEach(el => el.addEventListener("change", update));
+      update();
+    },
+    buttons: [
+      {
+        action: "ok", label: loc("AFC.Eldritch.Shoot"), icon: "fa-solid fa-bolt", default: true,
+        callback: (event, button) => {
+          const values = targets.map((_, i) => Number(button.form.elements[`beam-${i}`].value));
+          const sum = values.reduce((s, n) => s + n, 0);
+          if ( sum !== beams ) {
+            ui.notifications.warn(loc("AFC.Eldritch.SumWarn", { sum, beams }));
+            return null;
+          }
+          return values;
+        }
+      },
+      { action: "cancel", label: loc("AFC.Guidance.Cancel"), icon: "fa-solid fa-xmark" }
+    ],
+    rejectClose: false
+  });
+  if ( !Array.isArray(result) ) return null;
+  const sum = result.reduce((s, n) => s + n, 0);
+  if ( sum !== beams ) return null;
+  return result;
+}
+
+async function rollEldritchBurst(activity, original, config = {}, dialog = {}, message = {}) {
+  const actor = activity.actor;
+  const beams = eldritchBeamCount(actor);
+  const targets = Array.from(game.user.targets ?? []).filter(t => t?.id);
+
+  if ( targets.length === 0 ) {
+    ui.notifications.warn(loc("AFC.Eldritch.NeedTarget", { beams }));
+    return null;
+  }
+  if ( targets.length > beams ) {
+    ui.notifications.warn(loc("AFC.Eldritch.TooMany", { beams, targets: targets.length }));
+    return null;
+  }
+
+  let assignments;
+  if ( targets.length === 1 ) {
+    assignments = Array.from({ length: beams }, () => targets[0]);
+  } else if ( targets.length === beams ) {
+    assignments = [...targets];
+  } else {
+    const dist = await askEldritchDistribution(activity, targets, beams);
+    if ( !dist ) return null;
+    assignments = [];
+    targets.forEach((t, i) => { for ( let n = 0; n < (dist[i] || 0); n++ ) assignments.push(t); });
+    if ( assignments.length !== beams ) return null;
+  }
+
+  await chatNote(actor, "afc-eldritch", "fa-bolt", loc("AFC.Eldritch.Reminder", {
+    name: escape(actor.getActiveTokens?.()[0]?.name ?? actor.name),
+    beams,
+    level: actor?.system?.details?.level ?? 0
+  }));
+
+  let lethalFlag = null;
+  if ( shouldAskLethal(activity) ) {
+    const lethal = await askLethal(activity);
+    if ( lethal === null ) return null;
+    lethalFlag = lethal;
+  }
+
+  const originalTargetIds = Array.from(game.user.targets ?? []).map(t => t.id);
+  const results = [];
+  for ( let i = 0; i < assignments.length; i++ ) {
+    const target = assignments[i];
+    try { game.user.updateTokenTargets([target.id]); } catch (err) { console.warn(`${MODULE_ID} | Eldritch target`, err); }
+    const msg = foundry.utils.mergeObject(foundry.utils.deepClone(message ?? {}), {
+      data: { flags: { [MODULE_ID]: { eldritch: { beam: i + 1, beams, target: target.name } } } }
+    }, { inplace: false });
+    if ( lethalFlag !== null ) {
+      foundry.utils.setProperty(msg, `data.flags.${MODULE_ID}.attack`, { lethal: lethalFlag, activity: activity.uuid });
+    }
+    const cfg = foundry.utils.mergeObject(foundry.utils.deepClone(config ?? {}), { afcEldritchSub: true }, { inplace: false });
+    const r = await original.call(activity, cfg, { configure: false }, msg);
+    results.push(r);
+  }
+  try { game.user.updateTokenTargets(originalTargetIds); } catch (err) { console.warn(`${MODULE_ID} | Eldritch restore targets`, err); }
+  return results.at(-1) ?? null;
+}
+
+/** Umhüllt AttackActivity#rollAttack: Eldritch-Blast-Burst + optional Tödlich/Nicht-tödlich. */
 function patchAttack() {
   const cls = dnd5e?.documents?.activity?.AttackActivity;
   if ( !cls?.prototype?.rollAttack ) {
-    console.warn(`${MODULE_ID} | AttackActivity#rollAttack nicht gefunden – Tödlich/Nicht-tödlich deaktiviert.`);
+    console.warn(`${MODULE_ID} | AttackActivity#rollAttack nicht gefunden - Tödlich/Nicht-tödlich deaktiviert.`);
     return;
   }
   const original = cls.prototype.rollAttack;
   cls.prototype.rollAttack = async function(config = {}, dialog = {}, message = {}) {
-    if ( shouldAskLethal(this) ) {
+    if ( !config?.afcEldritchSub && isEldritchBlastItem(this?.item) ) {
+      return await rollEldritchBurst(this, original, config, dialog, message);
+    }
+    if ( !config?.afcEldritchSub && shouldAskLethal(this) ) {
       const lethal = await askLethal(this);
       if ( lethal === null ) return null; // Dialog geschlossen = Angriff abbrechen
       message = foundry.utils.mergeObject(message ?? {}, {
@@ -209,22 +347,6 @@ function patchAttack() {
     return original.call(this, config, dialog, message);
   };
 }
-
-/**
- * Nach der Angriffs-Konfiguration: Wurde im dnd5e-Dialog ein Fernkampf-Modus gewählt
- * (z. B. Dolch werfen) und gilt „nur Nahkampf“, wird der Angriff wieder tödlich.
- */
-Hooks.on("dnd5e.postAttackRollConfiguration", (rolls, config, dialog, message) => {
-  const flag = foundry.utils.getProperty(message, `data.flags.${MODULE_ID}.attack`);
-  if ( !flag || flag.lethal || !setting(SETTINGS.LETHAL_MELEE) ) return;
-  const activity = config.subject;
-  const mode = rolls?.[0]?.options?.attackMode;
-  const actionType = activity?.getActionType?.(mode);
-  if ( actionType && !String(actionType).startsWith("m") ) {
-    flag.lethal = true;
-    ui.notifications.info(loc("AFC.Lethal.RangedSwitched"));
-  }
-});
 
 /** Sucht die passende Angriffsnachricht zu einem Schadenswurf. */
 function findAttackChoice(activity, originId) {
@@ -1268,6 +1390,10 @@ function addBadges(message, html) {
   const lethal = flags.attack?.lethal ?? flags.lethal;
   if ( lethal === false ) {
     badges.push(`<span class="afc-badge afc-nonlethal"><i class="fa-solid fa-hand-fist"></i> ${loc("AFC.Lethal.Nonlethal")}</span>`);
+  }
+  if ( flags.eldritch ) {
+    const e = flags.eldritch;
+    badges.push(`<span class="afc-badge afc-eldritch"><i class="fa-solid fa-bolt"></i> ${loc("AFC.Eldritch.Badge", { beam: e.beam, beams: e.beams })}</span>`);
   }
   if ( flags.savage ) {
     const s = flags.savage;
