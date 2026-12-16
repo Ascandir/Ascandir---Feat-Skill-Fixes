@@ -70,6 +70,14 @@
       "trueStrikeNames": {
         "Name": "True Strike: spell names",
         "Hint": "The spell is detected under these names (comma separated). Spells with the identifier \"true-strike\" are always detected."
+      },
+      "eldritchBlast": {
+        "Name": "Eldritch Blast: multi-beam attacks",
+        "Hint": "When attacking with Eldritch Blast, the module reminds you how many beams you get (by your level) and rolls the attacks automatically. With 1 target all beams hit that target. With as many targets as beams, one beam per target. With 2+ targets but fewer than beams, you choose the distribution."
+      },
+      "eldritchBlastNames": {
+        "Name": "Eldritch Blast: spell names",
+        "Hint": "The spell is detected under these names (comma separated). Spells with the identifier \"eldritch-blast\" are always detected."
       }
     },
     "Lethal": {
@@ -178,7 +186,18 @@
         "Used": "{name} grows with Giant's Might: advantage on Strength checks and saves, extra damage once per turn (1 minute)."
       }
     },
-    "TrueStrike": {
+    "TrueStrike": {    "Eldritch": {
+      "Title": "Eldritch Blast",
+      "Distribute": "You have {beams} beams but {targets} targets. Choose how many beams go to each target (total must be {beams}).",
+      "Sum": "Assigned: {sum} / {beams}",
+      "SumWarn": "Assigned {sum} of {beams} beams. The total must match exactly.",
+      "Shoot": "Roll attacks",
+      "NeedTarget": "Eldritch Blast: please target at least 1 target ({beams} beam(s) available). 1 target = all beams on it; otherwise target as many as you have beams (or distribute).",
+      "TooMany": "Eldritch Blast: too many targets ({targets}, but only {beams} beam(s)). Please select at most {beams} target(s).",
+      "Reminder": "{name} fires Eldritch Blast: {beams} beam(s) (level {level}).",
+      "Badge": "Beam {beam}/{beams}"
+    },
+
       "Weapon": "Weapon",
       "DamageType": "Damage type",
       "NotEquipped": "not equipped",

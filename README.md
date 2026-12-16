@@ -68,6 +68,16 @@ Einstellungen: Runen an/aus · Nutzungen einrichten · Riesenmacht an/aus
 
 Einstellungen: an/aus · Zauber-Namen
 
+### Eldritch Blast
+- Beim Angriff mit Eldritch Blast erinnert das Modul an die Anzahl der Strahlen (1 / ab Stufe 5: 2 / ab 11: 3 / ab 17: 4) und würfelt die Angriffe direkt.
+- **1 Ziel** anvisiert: alle Strahlen gehen automatisch auf dieses Ziel.
+- **Genau so viele Ziele wie Strahlen** anvisiert: je 1 Strahl pro Ziel.
+- **2+ Ziele, aber weniger als Strahlen**: ein kleines Fenster fragt, wie die Strahlen verteilt werden (Summe muss passen).
+- **Kein Ziel oder zu viele Ziele**: der Angriff wird blockiert mit einem klaren Hinweis.
+- Tödlich/Nicht-tödlich wird dabei nur einmal gefragt (nicht pro Strahl).
+
+Einstellungen: an/aus · Zauber-Namen
+
 ## Installation
 Manifest-URL in Foundry unter *Module installieren* eintragen:
 
