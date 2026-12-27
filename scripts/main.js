@@ -15,8 +15,8 @@
  *    - Untote Zähigkeit (Zombies): automatischer KON-Rettungswurf SG 5 + Schaden, bei Erfolg 1 TP.
  *
  * 2) Savage Attacker
- *    - Hat der Charakter das Talent und würfelt Schaden mit einer Waffe, fragt ein Dialog vor dem
- *      Wurf, ob Savage Attacker eingesetzt wird.
+ *    - Hat der Charakter das Talent und würfelt Schaden mit einer Waffe, fragt ein Dialog als Erstes
+ *      (noch vor dem Schadens-Fenster von dnd5e), ob Savage Attacker eingesetzt wird.
  *    - Bei „Ja“ wird der Schaden zweimal gewürfelt, der höhere Wurf zählt. Beide Ergebnisse stehen im Chat.
  *    - Optional nur einmal pro Zug (im Kampf).
  *
@@ -118,6 +118,7 @@ Hooks.once("ready", () => {
 Hooks.once("setup", () => {
   patchAttack();
   patchDamageEvaluate();
+  patchRollDamage();
   patchUpdateDowned();
 });
 
@@ -536,17 +537,50 @@ function hasSavageAttacker(actor) {
     && ((i.system?.identifier === "savage-attacker") || names.includes(i.name.trim().toLowerCase())));
 }
 
-function savageEligible(rolls, config) {
-  if ( !setting(SETTINGS.SAVAGE) || !rolls?.length || (config?.evaluate === false) ) return false;
-  const activity = config?.subject;
+/** Darf für diese Aktivität Savage Attacker angeboten werden? Gründe fürs Nein stehen in der Konsole. */
+function savageEligibleFor(activity) {
+  const skip = reason => {
+    if ( hasSavageAttacker(activity?.actor) ) console.log(`${MODULE_ID} | Savage Attacker: keine Frage (${reason})`);
+    return false;
+  };
+  if ( !setting(SETTINGS.SAVAGE) ) return skip("Einstellung aus");
   const actor = activity?.actor;
-  if ( !actor || (activity.item?.type !== "weapon") ) return false;
-  if ( !actor.isOwner || !hasSavageAttacker(actor) ) return false;
+  if ( !actor ) return false;
+  if ( !hasSavageAttacker(actor) ) return false;
+  if ( activity.item?.type !== "weapon" ) return skip("keine Waffe");
+  if ( !actor.isOwner ) return skip("nicht Besitzer");
   if ( setting(SETTINGS.SAVAGE_ONCE) ) {
     const key = currentTurnKey();
-    if ( key && (actor.getFlag(MODULE_ID, "savageTurn") === key) ) return false;
+    if ( key && (actor.getFlag(MODULE_ID, "savageTurn") === key) ) return skip("in diesem Zug schon genutzt");
   }
   return true;
+}
+
+function savageEligible(rolls, config) {
+  if ( !rolls?.length || (config?.evaluate === false) ) return false;
+  return savageEligibleFor(config?.subject);
+}
+
+/** Umhüllt Activity#rollDamage: Frage ganz am Anfang, noch vor dem Schadens-Fenster von dnd5e. */
+function patchRollDamage() {
+  const patched = new Set();
+  for ( const type of Object.values(CONFIG.DND5E.activityTypes ?? {}) ) {
+    let proto = type.documentClass?.prototype;
+    while ( proto && !Object.hasOwn(proto, "rollDamage") ) proto = Object.getPrototypeOf(proto);
+    if ( !proto || patched.has(proto) ) continue;
+    patched.add(proto);
+    const original = proto.rollDamage;
+    proto.rollDamage = async function(config = {}, dialog = {}, message = {}) {
+      if ( savageEligibleFor(this) ) {
+        const use = await askSavage(this);
+        message = foundry.utils.mergeObject(message ?? {}, {
+          data: { flags: { [MODULE_ID]: { savageChoice: use } } }
+        }, { inplace: false });
+      }
+      return original.call(this, config, dialog, message);
+    };
+  }
+  if ( !patched.size ) console.warn(`${MODULE_ID} | Activity#rollDamage nicht gefunden – Savage-Frage kommt erst nach dem Schadens-Fenster.`);
 }
 
 async function askSavage(activity) {
@@ -578,8 +612,13 @@ function patchDamageEvaluate() {
   }
   const original = DamageRoll.buildEvaluate;
   DamageRoll.buildEvaluate = async function(rolls, config = {}, message = {}) {
-    let useSavage = false;
-    if ( savageEligible(rolls, config) ) useSavage = await askSavage(config.subject);
+    // Schon vorher gefragt (rollDamage)? Sonst hier fragen (Rückfall, z. B. wenn ein anderes Modul
+    // den Schadenswurf direkt auslöst).
+    const flags = foundry.utils.getProperty(message, `data.flags.${MODULE_ID}`);
+    let useSavage = flags?.savageChoice;
+    if ( flags ) delete flags.savageChoice;
+    if ( useSavage === undefined ) useSavage = savageEligible(rolls, config) ? await askSavage(config.subject) : false;
+    if ( useSavage && !rolls?.length ) return original.call(this, rolls, config, message);
 
     await original.call(this, rolls, config, message);
     if ( !useSavage || !rolls.length ) return;

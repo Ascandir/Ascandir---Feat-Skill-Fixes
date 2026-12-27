@@ -26,7 +26,7 @@ Einstellungen: an/aus · nur Nahkampf · auch bei NSC-Angriffen fragen · Chat-H
 Einstellungen: an/aus · Merkmal-Namen (Standard: „Undead Fortitude, Untote Zähigkeit“)
 
 ### Savage Attacker
-- Hat ein Charakter das Talent **Savage Attacker**, fragt vor jedem Waffen-Schadenswurf ein Dialog, ob es eingesetzt wird.
+- Hat ein Charakter das Talent **Savage Attacker**, fragt vor jedem Waffen-Schadenswurf als Erstes (noch vor dem Schadens-Fenster von dnd5e) ein Dialog, ob es eingesetzt wird.
 - Bei „Ja“ wird der Schaden **zweimal gewürfelt**, der **höhere** Wurf zählt. Im Chat stehen beide Ergebnisse.
 - Mit Dice So Nice rollen beide Würfe sichtbar.
 
