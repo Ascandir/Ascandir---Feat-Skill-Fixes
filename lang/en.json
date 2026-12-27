@@ -78,6 +78,22 @@
       "eldritchBlastNames": {
         "Name": "Eldritch Blast: spell names",
         "Hint": "The spell is detected under these names (comma separated). Spells with the identifier \"eldritch-blast\" are always detected."
+      },
+      "sentinel": {
+        "Name": "Sentinel",
+        "Hint": "Guardian: when a creature within 5 feet hits a target other than the Sentinel character or takes the Disengage action, it may make an Opportunity Attack as a reaction. Halt: if the Opportunity Attack hits, the target's speed is 0 for the rest of the turn."
+      },
+      "sentinelUseDas": {
+        "Name": "Sentinel: use DAS reaction menu",
+        "Hint": "If DAS (Darshyne's Automation Suite) is active, DAS handles Sentinel with its own reaction menu; this module only tells DAS the feat names. Without DAS or when off, this module asks itself."
+      },
+      "sentinelNames": {
+        "Name": "Sentinel: feat names",
+        "Hint": "The feat is detected under these names (comma separated) – by DAS too. Feats with the identifier \"sentinel\" are always detected."
+      },
+      "disengageNames": {
+        "Name": "Sentinel: names of the Disengage action",
+        "Hint": "Using a feature or action with one of these names counts as Disengage (Sentinel trigger without DAS)."
       }
     },
     "Lethal": {
@@ -186,18 +202,18 @@
         "Used": "{name} grows with Giant's Might: advantage on Strength checks and saves, extra damage once per turn (1 minute)."
       }
     },
-    "TrueStrike": {    "Eldritch": {
-      "Title": "Eldritch Blast",
-      "Distribute": "You have {beams} beams but {targets} targets. Choose how many beams go to each target (total must be {beams}).",
-      "Sum": "Assigned: {sum} / {beams}",
-      "SumWarn": "Assigned {sum} of {beams} beams. The total must match exactly.",
-      "Shoot": "Roll attacks",
-      "NeedTarget": "Eldritch Blast: please target at least 1 target ({beams} beam(s) available). 1 target = all beams on it; otherwise target as many as you have beams (or distribute).",
-      "TooMany": "Eldritch Blast: too many targets ({targets}, but only {beams} beam(s)). Please select at most {beams} target(s).",
-      "Reminder": "{name} fires Eldritch Blast: {beams} beam(s) (level {level}).",
-      "Badge": "Beam {beam}/{beams}"
-    },
-
+    "TrueStrike": {
+      "Eldritch": {
+        "Title": "Eldritch Blast",
+        "Distribute": "You have {beams} beams but {targets} targets. Choose how many beams go to each target (total must be {beams}).",
+        "Sum": "Assigned: {sum} / {beams}",
+        "SumWarn": "Assigned {sum} of {beams} beams. The total must match exactly.",
+        "Shoot": "Roll attacks",
+        "NeedTarget": "Eldritch Blast: please target at least 1 target ({beams} beam(s) available). 1 target = all beams on it; otherwise target as many as you have beams (or distribute).",
+        "TooMany": "Eldritch Blast: too many targets ({targets}, but only {beams} beam(s)). Please select at most {beams} target(s).",
+        "Reminder": "{name} fires Eldritch Blast: {beams} beam(s) (level {level}).",
+        "Badge": "Beam {beam}/{beams}"
+      },
       "Weapon": "Weapon",
       "DamageType": "Damage type",
       "NotEquipped": "not equipped",
@@ -206,6 +222,18 @@
       "Attack": "Attack",
       "NoWeapon": "No weapon with an attack in the inventory.",
       "Cast": "{name} casts {spell} with {weapon} – damage: {type}."
+    },
+    "Sentinel": {
+      "Title": "Sentinel – reaction",
+      "QuestionHit": "{attacker} hit someone else next to you. Does {name} use their reaction to attack (Opportunity Attack)?",
+      "QuestionDisengage": "{attacker} disengages next to you. Does {name} use their reaction to attack (Opportunity Attack)?",
+      "Hint": "If the attack hits, the target's speed is 0 for the rest of the turn.",
+      "Yes": "Yes, attack",
+      "No": "No",
+      "Reacts": "{name} reacts with Sentinel and attacks {attacker} with {weapon}.",
+      "Halted": "{name} is halted by Sentinel – speed 0 for the rest of the turn.",
+      "HaltName": "Sentinel: Halted",
+      "HaltDescription": "Speed 0 for the rest of the turn."
     }
   }
 }

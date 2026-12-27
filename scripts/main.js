@@ -52,6 +52,10 @@ const SETTINGS = {
   RUNES_GIANT: "runeKnightGiantsMight",
   TRUESTRIKE: "trueStrike",
   TRUESTRIKE_NAMES: "trueStrikeNames",
+  SENTINEL: "sentinel",
+  SENTINEL_DAS: "sentinelUseDas",
+  SENTINEL_NAMES: "sentinelNames",
+  DISENGAGE_NAMES: "disengageNames",
   ELDRITCH: "eldritchBlast",
   ELDRITCH_NAMES: "eldritchBlastNames"
 };
@@ -106,6 +110,12 @@ Hooks.once("init", () => {
   // True Strike
   reg(SETTINGS.TRUESTRIKE, Boolean, true);
   reg(SETTINGS.TRUESTRIKE_NAMES, String, "True Strike, Wahrer Schlag, Zielsicherer Schlag, Treffsicherer Schlag");
+
+  // Sentinel
+  reg(SETTINGS.SENTINEL, Boolean, true);
+  reg(SETTINGS.SENTINEL_DAS, Boolean, true);
+  reg(SETTINGS.SENTINEL_NAMES, String, "Sentinel, Wächter, Wachposten, Schildwache");
+  reg(SETTINGS.DISENGAGE_NAMES, String, "Disengage, Rückzug, Lösen");
 
   reg(SETTINGS.ELDRITCH, Boolean, true);
   reg(SETTINGS.ELDRITCH_NAMES, String, "Eldritch Blast, Schauriger Strahl, Hexenfeuer");
@@ -757,7 +767,14 @@ async function applyGuidanceEffect(actor, effectData) {
 }
 
 async function onSocket(data) {
+  // Sentinel-Auslöser gehen an alle Clients (jeder prüft seine eigenen Charaktere).
+  if ( data?.type === "sentinel" ) return onSentinelTrigger(data);
   if ( !game.user.isActiveGM ) return;
+  if ( data?.type === "createEffect" ) {
+    const actor = await fromUuid(data.actorUuid);
+    if ( actor ) await ActiveEffect.implementation.create(data.effectData, { parent: actor });
+    return;
+  }
   if ( data?.type === "applyEffect" ) {
     const actor = await fromUuid(data.actorUuid);
     if ( actor ) await applyGuidanceEffect(actor, data.effectData);
@@ -1404,6 +1421,240 @@ Hooks.on("updateCombat", (combat, changed, options) => {
   const prev = combat.combatants.get(combat.previous?.combatantId)?.actor;
   if ( !prev ) return;
   for ( const item of prev.items ) if ( trueStrikeEffects(item).length ) removeTrueStrike(item).catch(() => {});
+});
+
+/* -------------------------------------------- */
+/*  6) Sentinel                                 */
+/* -------------------------------------------- */
+
+/**
+ * Sentinel (2024):
+ *  - Wächter: Gleich nachdem eine Kreatur in 1,5 m (5 ft) die Aktion Rückzug nimmt oder ein anderes Ziel als dich trifft,
+ *    darfst du als Reaktion einen Gelegenheitsangriff gegen sie machen.
+ *  - Halt: Triffst du mit einem Gelegenheitsangriff, sinkt die Bewegungsrate des Ziels für den Rest des Zugs auf 0.
+ *
+ * Mit DAS (dnd5e-combat, optional): DAS kennt Sentinel selbst und zeigt sein Reaktionsmenü. Wir melden DAS nur weitere
+ * Namen (z. B. deutsche) als Alias, damit es das Talent erkennt, und halten uns sonst heraus.
+ * Ohne DAS: Das Modul erkennt die Auslöser, fragt den Besitzer des Sentinel-Charakters und startet den Angriff.
+ */
+
+const DAS_ID = "dnd5e-combat";
+const MOVE_MODES = ["walk", "fly", "swim", "climb", "burrow"];
+let pendingOA = null;
+
+function sentinelNames() {
+  return String(setting(SETTINGS.SENTINEL_NAMES) ?? "")
+    .split(",").map(s => s.trim()).filter(Boolean);
+}
+
+function hasSentinel(actor) {
+  if ( !actor?.items ) return false;
+  const names = sentinelNames().map(n => n.toLowerCase());
+  return actor.items.some(i => (i.type === "feat")
+    && ((i.system?.identifier === "sentinel") || names.includes(i.name.trim().toLowerCase())));
+}
+
+/** DAS ist aktiv (nicht im Standby) und soll Sentinel übernehmen. */
+function dasHandlesSentinel() {
+  const das = game.modules.get(DAS_ID);
+  return !!das?.active && !das.api?.reason && setting(SETTINGS.SENTINEL_DAS);
+}
+
+/** DAS weitere Namen für Sentinel beibringen (nur wenn DAS installiert ist). */
+Hooks.once(`${DAS_ID}.registerContent`, register => {
+  try {
+    if ( !setting(SETTINGS.SENTINEL) || !setting(SETTINGS.SENTINEL_DAS) ) return;
+    const aliases = {};
+    for ( const name of sentinelNames() ) {
+      const slug = String(name).slugify({ strict: true });
+      if ( slug && (slug !== "sentinel") ) aliases[slug] = "sentinel";
+    }
+    if ( foundry.utils.isEmpty(aliases) ) return;
+    const result = register(MODULE_ID, {}, { aliases });
+    console.log(`${MODULE_ID} | Sentinel-Namen bei DAS angemeldet`, result);
+  } catch(err) {
+    console.warn(`${MODULE_ID} | Sentinel-Namen konnten nicht bei DAS angemeldet werden`, err);
+  }
+});
+
+/** Wer entscheidet für diesen Akteur? Ein aktiver Spieler-Besitzer, sonst der aktive SL. */
+function responsibleUser(actor) {
+  const players = game.users.filter(u => u.active && !u.isGM && actor.testUserPermission(u, "OWNER"));
+  return players.sort((a, b) => a.id.localeCompare(b.id))[0] ?? game.users.activeGM ?? null;
+}
+
+/** Abstand zwischen zwei Token in Fuß (Rand zu Rand, Diagonalen wie 5e: 5 ft). */
+function tokenDistance(a, b) {
+  const size = canvas.grid.size;
+  const ad = a.document ?? a;
+  const bd = b.document ?? b;
+  const ax2 = ad.x + (ad.width * size);
+  const ay2 = ad.y + (ad.height * size);
+  const bx2 = bd.x + (bd.width * size);
+  const by2 = bd.y + (bd.height * size);
+  const gapX = Math.max(0, Math.max(ad.x, bd.x) - Math.min(ax2, bx2)) / size;
+  const gapY = Math.max(0, Math.max(ad.y, bd.y) - Math.min(ay2, by2)) / size;
+  return (Math.round(Math.max(gapX, gapY)) + 1) * (canvas.scene?.grid?.distance ?? 5);
+}
+
+function canReact(actor) {
+  const blocked = ["incapacitated", "unconscious", "paralyzed", "stunned", "petrified", "dead"];
+  if ( blocked.some(s => actor.statuses?.has(s)) ) return false;
+  if ( (actor.system.attributes?.hp?.value ?? 1) <= 0 ) return false;
+  const c = game.combat;
+  if ( c?.started && (actor.getFlag(MODULE_ID, "reactionUsed") === `${c.id}:${c.round}`) ) return false;
+  return true;
+}
+
+function meleeWeapons(actor) {
+  return actor.items
+    .filter(i => (i.type === "weapon")
+      && i.system.activities?.some(a => (a.type === "attack") && (a.attack?.type?.value !== "ranged")))
+    .sort((a, b) => (Number(!!b.system.equipped) - Number(!!a.system.equipped)) || a.name.localeCompare(b.name));
+}
+
+function emitSentinel(payload) {
+  game.socket.emit(`module.${MODULE_ID}`, payload);
+  onSentinelTrigger(payload).catch(err => console.error(`${MODULE_ID} | Sentinel`, err));
+}
+
+/** Auslöser bei jedem Client prüfen: Gibt es hier einen Sentinel-Charakter, für den ich entscheide? */
+async function onSentinelTrigger({ kind, attacker, hit = [], sceneId }) {
+  if ( !setting(SETTINGS.SENTINEL) || dasHandlesSentinel() ) return;
+  if ( !canvas.ready || (canvas.scene?.id !== sceneId) ) return;
+  const attackerDoc = fromUuidSync(attacker, { strict: false });
+  const attackerToken = attackerDoc?.object;
+  if ( !attackerToken ) return;
+
+  for ( const token of canvas.tokens.placeables ) {
+    const actor = token.actor;
+    if ( !actor || (token === attackerToken) || !hasSentinel(actor) ) continue;
+    if ( responsibleUser(actor) !== game.user ) continue;
+    if ( hit.includes(token.document.uuid) ) continue; // getroffen wurde er selbst
+    if ( token.document.disposition === attackerDoc.disposition ) continue; // nur gegen Gegner
+    if ( tokenDistance(token, attackerToken) > 5 ) continue;
+    if ( !canReact(actor) ) continue;
+    await askSentinel(token, attackerToken, kind);
+  }
+}
+
+async function askSentinel(token, attackerToken, kind) {
+  const actor = token.actor;
+  const weapons = meleeWeapons(actor);
+  if ( !weapons.length ) return;
+  const question = loc(kind === "disengage" ? "AFC.Sentinel.QuestionDisengage" : "AFC.Sentinel.QuestionHit", {
+    name: escape(token.name), attacker: escape(attackerToken.name)
+  });
+  const options = weapons.map((w, i) => `<option value="${i}">${escape(w.name)}${
+    w.system.equipped ? "" : ` (${loc("AFC.TrueStrike.NotEquipped")})`}</option>`).join("");
+
+  const choice = await DialogV2.wait({
+    window: { title: loc("AFC.Sentinel.Title"), icon: "fa-solid fa-shield-halved" },
+    classes: ["afc-dialog"],
+    position: { width: 400 },
+    content: `<div class="afc-dialog-body">
+        <p class="afc-dialog-item"><img src="${actor.img}" alt=""> <strong>${escape(token.name)}</strong></p>
+        <p>${question}</p>
+        <div class="form-group"><label>${loc("AFC.TrueStrike.Weapon")}</label><select name="weapon">${options}</select></div>
+        <p class="hint">${loc("AFC.Sentinel.Hint")}</p>
+      </div>`,
+    buttons: [
+      { action: "yes", label: loc("AFC.Sentinel.Yes"), icon: "fa-solid fa-khanda", default: true,
+        callback: (event, button) => Number(button.form.elements.weapon.value) },
+      { action: "no", label: loc("AFC.Sentinel.No"), icon: "fa-solid fa-xmark" }
+    ],
+    rejectClose: false
+  });
+  if ( typeof choice !== "number" ) return;
+  const weapon = weapons[choice];
+  const attack = weapon?.system.activities.find(a => (a.type === "attack") && (a.attack?.type?.value !== "ranged"))
+    ?? weapon?.system.activities.find(a => a.type === "attack");
+  if ( !attack ) return;
+
+  const c = game.combat;
+  if ( c?.started ) await actor.setFlag(MODULE_ID, "reactionUsed", `${c.id}:${c.round}`);
+  await chatNote(actor, "afc-sentinel", "fa-shield-halved", loc("AFC.Sentinel.Reacts", {
+    name: escape(token.name), attacker: escape(attackerToken.name), weapon: escape(weapon.name)
+  }));
+
+  attackerToken.setTarget(true, { releaseOthers: true, groupSelection: false });
+  pendingOA = { actorUuid: actor.uuid, targetUuid: attackerToken.document.uuid, at: Date.now() };
+  await attack.use();
+}
+
+/** Trifft ein Angriff? (gleiche Regel wie dnd5e: natürliche 20 trifft, 1 verfehlt, sonst gegen RK) */
+function attackHits(roll, targetActor) {
+  if ( !roll || roll.isFumble ) return false;
+  if ( roll.isCritical ) return true;
+  const ac = targetActor?.system?.attributes?.ac?.value;
+  return Number.isFinite(ac) ? (roll.total >= ac) : false;
+}
+
+/** Angriff gewürfelt: (1) Halt bei Gelegenheitsangriff, (2) Wächter-Auslöser „trifft ein anderes Ziel“ melden. */
+Hooks.on("dnd5e.rollAttackV2", (rolls, data) => {
+  if ( !setting(SETTINGS.SENTINEL) || dasHandlesSentinel() ) return;
+  const activity = data?.subject;
+  const actor = activity?.actor;
+  if ( !actor ) return;
+  const roll = rolls?.[0];
+
+  // (1) Halt
+  if ( pendingOA && (pendingOA.actorUuid === actor.uuid) && ((Date.now() - pendingOA.at) < 60000) ) {
+    const target = fromUuidSync(pendingOA.targetUuid, { strict: false });
+    pendingOA = null;
+    if ( target?.actor && attackHits(roll, target.actor) && hasSentinel(actor) ) applyHalt(target.actor, actor).catch(() => {});
+  }
+
+  // (2) Wächter: Angreifer trifft jemand anderen
+  const attackerToken = actor.token?.object ?? actor.getActiveTokens?.()[0];
+  if ( !attackerToken ) return;
+  const hit = Array.from(game.user.targets ?? [])
+    .filter(t => t.actor && attackHits(roll, t.actor))
+    .map(t => t.document.uuid);
+  if ( !hit.length ) return;
+  emitSentinel({ type: "sentinel", kind: "hit", attacker: attackerToken.document.uuid, hit, sceneId: canvas.scene?.id });
+});
+
+/** Wächter: Kreatur nimmt die Aktion Rückzug. */
+Hooks.on("dnd5e.postUseActivity", (activity) => {
+  if ( !setting(SETTINGS.SENTINEL) || dasHandlesSentinel() ) return;
+  const item = activity?.item;
+  const names = String(setting(SETTINGS.DISENGAGE_NAMES) ?? "").split(",").map(s => s.trim().toLowerCase()).filter(Boolean);
+  if ( !item || !names.includes(item.name.trim().toLowerCase()) ) return;
+  const token = item.actor?.token?.object ?? item.actor?.getActiveTokens?.()[0];
+  if ( !token ) return;
+  emitSentinel({ type: "sentinel", kind: "disengage", attacker: token.document.uuid, sceneId: canvas.scene?.id });
+});
+
+/** Halt: Bewegungsrate 0 für den Rest des Zugs. */
+async function applyHalt(target, source) {
+  const changes = MOVE_MODES.map(m => ({ key: `system.attributes.movement.${m}`, value: "0", type: "override", phase: "final" }));
+  const effectData = {
+    name: loc("AFC.Sentinel.HaltName"),
+    img: "icons/svg/net.svg",
+    origin: source.uuid,
+    type: "base",
+    transfer: false,
+    disabled: false,
+    description: loc("AFC.Sentinel.HaltDescription"),
+    system: { changes },
+    flags: { [MODULE_ID]: { sentinelHalt: true } }
+  };
+  await chatNote(target, "afc-sentinel", "fa-hand", loc("AFC.Sentinel.Halted", { name: escape(target.token?.name ?? target.name) }));
+  if ( target.isOwner ) return ActiveEffect.implementation.create(effectData, { parent: target });
+  if ( !game.users.activeGM ) return ui.notifications.warn(loc("AFC.Runes.NoGM"));
+  game.socket.emit(`module.${MODULE_ID}`, { type: "createEffect", actorUuid: target.uuid, effectData });
+}
+
+/** Zugwechsel (SL): Halt endet, Reaktion des Charakters, der jetzt dran ist, ist wieder frei. */
+Hooks.on("updateCombat", async (combat, changed) => {
+  if ( !game.user.isActiveGM || !(("turn" in changed) || ("round" in changed)) ) return;
+  for ( const c of combat.combatants ) {
+    const halts = c.actor?.effects.filter(e => e.getFlag(MODULE_ID, "sentinelHalt")) ?? [];
+    if ( halts.length ) await c.actor.deleteEmbeddedDocuments("ActiveEffect", halts.map(e => e.id));
+  }
+  const current = combat.combatant?.actor;
+  if ( current?.getFlag(MODULE_ID, "reactionUsed") ) await current.unsetFlag(MODULE_ID, "reactionUsed");
 });
 
 /* -------------------------------------------- */

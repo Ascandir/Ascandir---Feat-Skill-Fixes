@@ -2,7 +2,7 @@
   "id": "ascandir-feat-skill-fixes",
   "title": "Ascandir - Feat & Skill Fixes",
   "description": "Bringt Talente, Zauber und Klassenmerkmale für D&D 5e zum Laufen: Tödlich/Nicht-tödlich beim Angriff, Untote Zähigkeit, Savage Attacker, Guidance mit nur einem Effekt die Runen des Rune Knight und True Strike. Jede Funktion ist für den SL einzeln schaltbar.",
-  "version": "0.6.1",
+  "version": "0.7.0",
   "authors": [
     {
       "name": "Ascandir"
@@ -21,6 +21,13 @@
           "minimum": "6.0.0",
           "verified": "6.0.6"
         }
+      }
+    ],
+    "recommends": [
+      {
+        "id": "dnd5e-combat",
+        "type": "module",
+        "reason": "Optional: Mit DAS erscheint bei Sentinel das Reaktionsmenü von DAS."
       }
     ]
   },

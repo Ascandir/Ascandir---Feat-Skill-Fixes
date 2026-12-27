@@ -78,6 +78,14 @@ Einstellungen: an/aus · Zauber-Namen
 
 Einstellungen: an/aus · Zauber-Namen
 
+### Sentinel
+- **Wächter:** Trifft eine gegnerische Kreatur in 1,5 m jemand anderen als den Sentinel-Charakter, oder nimmt sie die Aktion Rückzug, darf er als Reaktion einen Gelegenheitsangriff machen.
+- **Halt:** Trifft der Gelegenheitsangriff, ist die Bewegungsrate des Ziels für den Rest des Zugs 0.
+- **Mit DAS (optional):** DAS übernimmt Sentinel mit seinem eigenen Reaktionsmenü. Das Modul meldet DAS nur weitere Talent-Namen (z. B. deutsche), damit DAS das Talent erkennt.
+- **Ohne DAS:** Der Spieler des Sentinel-Charakters bekommt ein Fenster „Mit der Reaktion angreifen?“ mit Waffenauswahl; bei Ja startet der Angriff gegen den Auslöser. Die Reaktion ist bis zum eigenen nächsten Zug verbraucht.
+
+Einstellungen: an/aus · Reaktionsmenü von DAS nutzen · Talent-Namen · Namen der Aktion Rückzug
+
 ## Installation
 Manifest-URL in Foundry unter *Module installieren* eintragen:
 

@@ -68,16 +68,32 @@
         "Hint": "Ersetzt den Ablauf von dnd5e: Nach dem Wirken wählt man Waffe und Schadensart, danach greift man direkt mit der Waffe an – Angriff und Schaden mit dem Zauberattribut, ab Stufe 5/11/17 zusätzlich 1W6/2W6/3W6 gleißend."
       },
       "trueStrikeNames": {
-        "Name": "True Strike: Zauber-Namen",      "eldritchBlast": {
-        "Name": "Eldritch Blast: mehrere Strahlen",
-        "Hint": "Beim Angriff mit Eldritch Blast erinnert das Modul daran, wie viele Strahlen du hast (abhängig von deiner Stufe), und würfelt die Angriffe automatisch. Bei 1 Ziel gehen alle Strahlen auf dieses Ziel. Bei so vielen Zielen wie Strahlen je 1 Strahl pro Ziel. Bei 2+ Zielen, aber weniger als Strahlen, wählst du die Verteilung."
-      },
-      "eldritchBlastNames": {
-        "Name": "Eldritch Blast: Zauber-Namen",
-        "Hint": "Unter diesen Namen (durch Komma getrennt) wird der Zauber erkannt. Zauber mit der Kennung \"eldritch-blast\" werden immer erkannt."
-      },
-
+        "Name": "True Strike: Zauber-Namen",
+        "eldritchBlast": {
+          "Name": "Eldritch Blast: mehrere Strahlen",
+          "Hint": "Beim Angriff mit Eldritch Blast erinnert das Modul daran, wie viele Strahlen du hast (abhängig von deiner Stufe), und würfelt die Angriffe automatisch. Bei 1 Ziel gehen alle Strahlen auf dieses Ziel. Bei so vielen Zielen wie Strahlen je 1 Strahl pro Ziel. Bei 2+ Zielen, aber weniger als Strahlen, wählst du die Verteilung."
+        },
+        "eldritchBlastNames": {
+          "Name": "Eldritch Blast: Zauber-Namen",
+          "Hint": "Unter diesen Namen (durch Komma getrennt) wird der Zauber erkannt. Zauber mit der Kennung \"eldritch-blast\" werden immer erkannt."
+        },
         "Hint": "Unter diesen Namen (durch Komma getrennt) wird der Zauber erkannt. Zauber mit der Kennung „true-strike“ werden immer erkannt."
+      },
+      "sentinel": {
+        "Name": "Sentinel",
+        "Hint": "Wächter: Trifft eine Kreatur in 1,5 m ein anderes Ziel als den Sentinel-Charakter oder nimmt sie die Aktion Rückzug, darf er als Reaktion einen Gelegenheitsangriff machen. Halt: Trifft der Gelegenheitsangriff, ist die Bewegungsrate des Ziels für den Rest des Zugs 0."
+      },
+      "sentinelUseDas": {
+        "Name": "Sentinel: Reaktionsmenü von DAS nutzen",
+        "Hint": "Ist DAS (Darshyne's Automation Suite) aktiv, übernimmt DAS Sentinel mit seinem eigenen Reaktionsmenü; das Modul meldet DAS nur die Talent-Namen. Ohne DAS oder wenn aus, fragt dieses Modul selbst."
+      },
+      "sentinelNames": {
+        "Name": "Sentinel: Talent-Namen",
+        "Hint": "Unter diesen Namen (durch Komma getrennt) wird das Talent erkannt – auch von DAS. Talente mit der Kennung „sentinel“ werden immer erkannt."
+      },
+      "disengageNames": {
+        "Name": "Sentinel: Namen der Aktion Rückzug",
+        "Hint": "Wird ein Merkmal oder eine Aktion mit einem dieser Namen benutzt, gilt das als Rückzug (Auslöser für Sentinel ohne DAS)."
       }
     },
     "Lethal": {
@@ -186,18 +202,18 @@
         "Used": "{name} wächst durch Riesenmacht: Vorteil auf Stärkewürfe und -rettungswürfe, einmal pro Zug Zusatzschaden (1 Minute)."
       }
     },
-    "TrueStrike": {    "Eldritch": {
-      "Title": "Eldritch Blast",
-      "Distribute": "Du hast {beams} Strahlen, aber {targets} Ziele. Wähle, wie viele Strahlen auf jedes Ziel gehen (Summe muss {beams} sein).",
-      "Sum": "Verteilt: {sum} / {beams}",
-      "SumWarn": "Es sind {sum} von {beams} Strahlen verteilt. Die Summe muss genau passen.",
-      "Shoot": "Angriffe würfeln",
-      "NeedTarget": "Eldritch Blast: Bitte mindestens 1 Ziel anvisieren ({beams} Strahl(en) verfügbar). 1 Ziel = alle Strahlen darauf; sonst so viele Ziele anvisieren wie Strahlen (oder verteilen).",
-      "TooMany": "Eldritch Blast: Zu viele Ziele ({targets}, aber nur {beams} Strahl(en)). Bitte höchstens {beams} Ziel(e) auswählen.",
-      "Reminder": "{name} feuert Eldritch Blast: {beams} Strahl(en) (Stufe {level}).",
-      "Badge": "Strahl {beam}/{beams}"
-    },
-
+    "TrueStrike": {
+      "Eldritch": {
+        "Title": "Eldritch Blast",
+        "Distribute": "Du hast {beams} Strahlen, aber {targets} Ziele. Wähle, wie viele Strahlen auf jedes Ziel gehen (Summe muss {beams} sein).",
+        "Sum": "Verteilt: {sum} / {beams}",
+        "SumWarn": "Es sind {sum} von {beams} Strahlen verteilt. Die Summe muss genau passen.",
+        "Shoot": "Angriffe würfeln",
+        "NeedTarget": "Eldritch Blast: Bitte mindestens 1 Ziel anvisieren ({beams} Strahl(en) verfügbar). 1 Ziel = alle Strahlen darauf; sonst so viele Ziele anvisieren wie Strahlen (oder verteilen).",
+        "TooMany": "Eldritch Blast: Zu viele Ziele ({targets}, aber nur {beams} Strahl(en)). Bitte höchstens {beams} Ziel(e) auswählen.",
+        "Reminder": "{name} feuert Eldritch Blast: {beams} Strahl(en) (Stufe {level}).",
+        "Badge": "Strahl {beam}/{beams}"
+      },
       "Weapon": "Waffe",
       "DamageType": "Schadensart",
       "NotEquipped": "nicht ausgerüstet",
@@ -206,6 +222,18 @@
       "Attack": "Angreifen",
       "NoWeapon": "Keine Waffe mit Angriff im Inventar.",
       "Cast": "{name} wirkt {spell} mit {weapon} – Schaden: {type}."
+    },
+    "Sentinel": {
+      "Title": "Sentinel – Reaktion",
+      "QuestionHit": "{attacker} hat in deiner Nähe jemand anderen getroffen. Greift {name} mit seiner Reaktion an (Gelegenheitsangriff)?",
+      "QuestionDisengage": "{attacker} zieht sich neben dir zurück. Greift {name} mit seiner Reaktion an (Gelegenheitsangriff)?",
+      "Hint": "Trifft der Angriff, ist die Bewegungsrate des Ziels für den Rest des Zugs 0.",
+      "Yes": "Ja, angreifen",
+      "No": "Nein",
+      "Reacts": "{name} reagiert mit Sentinel und greift {attacker} mit {weapon} an.",
+      "Halted": "{name} wird durch Sentinel aufgehalten – Bewegungsrate 0 für den Rest des Zugs.",
+      "HaltName": "Sentinel: Aufgehalten",
+      "HaltDescription": "Bewegungsrate 0 für den Rest des Zugs."
     }
   }
 }

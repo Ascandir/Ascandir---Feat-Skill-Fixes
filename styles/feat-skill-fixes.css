@@ -50,7 +50,8 @@
 .afc-chat-note.afc-fortitude,
 .afc-chat-note.afc-guidance,
 .afc-chat-note.afc-rune,
-.afc-chat-note.afc-truestrike {
+.afc-chat-note.afc-truestrike,
+.afc-chat-note.afc-sentinel {
   display: flex;
   align-items: center;
   gap: 6px;
