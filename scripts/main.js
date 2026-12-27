@@ -1454,28 +1454,88 @@ function hasSentinel(actor) {
     && ((i.system?.identifier === "sentinel") || names.includes(i.name.trim().toLowerCase())));
 }
 
-/** DAS ist aktiv (nicht im Standby) und soll Sentinel übernehmen. */
-function dasHandlesSentinel() {
+function dasApi() {
   const das = game.modules.get(DAS_ID);
-  return !!das?.active && !das.api?.reason && setting(SETTINGS.SENTINEL_DAS);
+  return (das?.active && !das.api?.reason) ? das.api : null;
+}
+
+function sentinelItems(actor) {
+  const names = sentinelNames().map(n => n.toLowerCase());
+  return actor?.items?.filter(i => (i.type === "feat")
+    && ((i.system?.identifier === "sentinel") || names.includes(i.name.trim().toLowerCase()))) ?? [];
+}
+
+/** Liest DAS für dieses Item die Sentinel-Regel (Reaktion „anderer wird getroffen“)? */
+function dasReadsSentinel(item) {
+  try {
+    const entry = dasApi()?.content?.of?.(item);
+    return !!entry?.triggers?.some(t => t.on === "allyIsHit");
+  } catch { return false; }
+}
+
+/**
+ * DAS übernimmt Sentinel nur, wenn DAS aktiv ist, die Einstellung an ist UND DAS das Talent dieses Charakters
+ * wirklich als Sentinel liest. Sonst fragt dieses Modul selbst – so bleibt nie beides stumm.
+ */
+function dasHandlesSentinel(actor) {
+  if ( !setting(SETTINGS.SENTINEL_DAS) || !dasApi() ) return false;
+  if ( !actor ) return true;
+  const items = sentinelItems(actor);
+  return items.length ? items.every(i => dasReadsSentinel(i)) : true;
+}
+
+/** Aliase für DAS: konfigurierte Namen + die Kennungen, unter denen DAS die Sentinel-Talente der Welt liest. */
+function sentinelAliases() {
+  const aliases = {};
+  const add = id => { if ( id && (id !== "sentinel") ) aliases[id] = "sentinel"; };
+  for ( const name of sentinelNames() ) add(String(name).slugify({ strict: true }));
+  const api = dasApi();
+  if ( api?.content?.identifierOf ) {
+    const actors = [...game.actors, ...(canvas.scene?.tokens?.map(t => t.actor) ?? [])].filter(Boolean);
+    for ( const actor of actors ) {
+      for ( const item of sentinelItems(actor) ) {
+        try { add(api.content.identifierOf(item)?.id); } catch {}
+      }
+    }
+  }
+  return aliases;
+}
+
+function registerSentinelAliases(register) {
+  if ( !setting(SETTINGS.SENTINEL) || !setting(SETTINGS.SENTINEL_DAS) ) return;
+  const aliases = sentinelAliases();
+  if ( foundry.utils.isEmpty(aliases) ) return;
+  try {
+    const result = register(MODULE_ID, {}, { aliases });
+    console.log(`${MODULE_ID} | Sentinel bei DAS angemeldet`, aliases, result);
+  } catch(err) {
+    console.warn(`${MODULE_ID} | Sentinel konnte nicht bei DAS angemeldet werden`, err);
+  }
 }
 
 /** DAS weitere Namen für Sentinel beibringen (nur wenn DAS installiert ist). */
-Hooks.once(`${DAS_ID}.registerContent`, register => {
-  try {
-    if ( !setting(SETTINGS.SENTINEL) || !setting(SETTINGS.SENTINEL_DAS) ) return;
-    const aliases = {};
-    for ( const name of sentinelNames() ) {
-      const slug = String(name).slugify({ strict: true });
-      if ( slug && (slug !== "sentinel") ) aliases[slug] = "sentinel";
+Hooks.once(`${DAS_ID}.registerContent`, register => registerSentinelAliases(register));
+
+/** Nach dem Laden: auch die Kennungen der Talente in der Welt anmelden und melden, wer wie behandelt wird. */
+function refreshSentinelDas() {
+  const api = dasApi();
+  if ( !api?.content?.register || !setting(SETTINGS.SENTINEL) ) return;
+  registerSentinelAliases((source, table, options) => api.content.register(source, table, options));
+  for ( const actor of game.actors ) {
+    for ( const item of sentinelItems(actor) ) {
+      const id = (() => { try { return api.content.identifierOf(item)?.id; } catch { return "?"; } })();
+      console.log(`${MODULE_ID} | Sentinel: ${actor.name} / ${item.name} (Kennung ${id}) → ${
+        dasReadsSentinel(item) ? "DAS-Reaktionsmenü" : "Frage dieses Moduls"}`);
     }
-    if ( foundry.utils.isEmpty(aliases) ) return;
-    const result = register(MODULE_ID, {}, { aliases });
-    console.log(`${MODULE_ID} | Sentinel-Namen bei DAS angemeldet`, result);
-  } catch(err) {
-    console.warn(`${MODULE_ID} | Sentinel-Namen konnten nicht bei DAS angemeldet werden`, err);
   }
-});
+}
+let sentinelRefreshTimer = null;
+const queueSentinelRefresh = () => {
+  clearTimeout(sentinelRefreshTimer);
+  sentinelRefreshTimer = setTimeout(refreshSentinelDas, 1000);
+};
+Hooks.once("ready", queueSentinelRefresh);
+Hooks.on("createItem", item => { if ( sentinelItems(item.actor).includes(item) ) queueSentinelRefresh(); });
 
 /** Wer entscheidet für diesen Akteur? Ein aktiver Spieler-Besitzer, sonst der aktive SL. */
 function responsibleUser(actor) {
@@ -1520,7 +1580,7 @@ function emitSentinel(payload) {
 
 /** Auslöser bei jedem Client prüfen: Gibt es hier einen Sentinel-Charakter, für den ich entscheide? */
 async function onSentinelTrigger({ kind, attacker, hit = [], sceneId }) {
-  if ( !setting(SETTINGS.SENTINEL) || dasHandlesSentinel() ) return;
+  if ( !setting(SETTINGS.SENTINEL) ) return;
   if ( !canvas.ready || (canvas.scene?.id !== sceneId) ) return;
   const attackerDoc = fromUuidSync(attacker, { strict: false });
   const attackerToken = attackerDoc?.object;
@@ -1530,6 +1590,7 @@ async function onSentinelTrigger({ kind, attacker, hit = [], sceneId }) {
     const actor = token.actor;
     if ( !actor || (token === attackerToken) || !hasSentinel(actor) ) continue;
     if ( responsibleUser(actor) !== game.user ) continue;
+    if ( dasHandlesSentinel(actor) ) continue; // DAS zeigt sein eigenes Reaktionsmenü
     if ( hit.includes(token.document.uuid) ) continue; // getroffen wurde er selbst
     if ( token.document.disposition === attackerDoc.disposition ) continue; // nur gegen Gegner
     if ( tokenDistance(token, attackerToken) > 5 ) continue;
@@ -1592,7 +1653,7 @@ function attackHits(roll, targetActor) {
 
 /** Angriff gewürfelt: (1) Halt bei Gelegenheitsangriff, (2) Wächter-Auslöser „trifft ein anderes Ziel“ melden. */
 Hooks.on("dnd5e.rollAttackV2", (rolls, data) => {
-  if ( !setting(SETTINGS.SENTINEL) || dasHandlesSentinel() ) return;
+  if ( !setting(SETTINGS.SENTINEL) ) return;
   const activity = data?.subject;
   const actor = activity?.actor;
   if ( !actor ) return;
@@ -1602,7 +1663,7 @@ Hooks.on("dnd5e.rollAttackV2", (rolls, data) => {
   if ( pendingOA && (pendingOA.actorUuid === actor.uuid) && ((Date.now() - pendingOA.at) < 60000) ) {
     const target = fromUuidSync(pendingOA.targetUuid, { strict: false });
     pendingOA = null;
-    if ( target?.actor && attackHits(roll, target.actor) && hasSentinel(actor) ) applyHalt(target.actor, actor).catch(() => {});
+    if ( target?.actor && attackHits(roll, target.actor) && hasSentinel(actor) && !dasHandlesSentinel(actor) ) applyHalt(target.actor, actor).catch(() => {});
   }
 
   // (2) Wächter: Angreifer trifft jemand anderen
@@ -1617,7 +1678,7 @@ Hooks.on("dnd5e.rollAttackV2", (rolls, data) => {
 
 /** Wächter: Kreatur nimmt die Aktion Rückzug. */
 Hooks.on("dnd5e.postUseActivity", (activity) => {
-  if ( !setting(SETTINGS.SENTINEL) || dasHandlesSentinel() ) return;
+  if ( !setting(SETTINGS.SENTINEL) ) return;
   const item = activity?.item;
   const names = String(setting(SETTINGS.DISENGAGE_NAMES) ?? "").split(",").map(s => s.trim().toLowerCase()).filter(Boolean);
   if ( !item || !names.includes(item.name.trim().toLowerCase()) ) return;
