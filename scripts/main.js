@@ -1651,29 +1651,43 @@ function attackHits(roll, targetActor) {
   return Number.isFinite(ac) ? (roll.total >= ac) : false;
 }
 
-/** Angriff gewürfelt: (1) Halt bei Gelegenheitsangriff, (2) Wächter-Auslöser „trifft ein anderes Ziel“ melden. */
+/** Angriff gewürfelt: Halt, wenn es unser Gelegenheitsangriff war und er trifft. */
 Hooks.on("dnd5e.rollAttackV2", (rolls, data) => {
   if ( !setting(SETTINGS.SENTINEL) ) return;
-  const activity = data?.subject;
-  const actor = activity?.actor;
-  if ( !actor ) return;
-  const roll = rolls?.[0];
-
-  // (1) Halt
-  if ( pendingOA && (pendingOA.actorUuid === actor.uuid) && ((Date.now() - pendingOA.at) < 60000) ) {
-    const target = fromUuidSync(pendingOA.targetUuid, { strict: false });
-    pendingOA = null;
-    if ( target?.actor && attackHits(roll, target.actor) && hasSentinel(actor) && !dasHandlesSentinel(actor) ) applyHalt(target.actor, actor).catch(() => {});
+  const actor = data?.subject?.actor;
+  if ( !actor || !pendingOA || (pendingOA.actorUuid !== actor.uuid) ) return;
+  const fresh = (Date.now() - pendingOA.at) < 60000;
+  const target = fromUuidSync(pendingOA.targetUuid, { strict: false });
+  pendingOA = null;
+  if ( fresh && target?.actor && attackHits(rolls?.[0], target.actor) && !dasHandlesSentinel(actor) ) {
+    applyHalt(target.actor, actor).catch(() => {});
   }
+});
 
-  // (2) Wächter: Angreifer trifft jemand anderen
-  const attackerToken = actor.token?.object ?? actor.getActiveTokens?.()[0];
-  if ( !attackerToken ) return;
-  const hit = Array.from(game.user.targets ?? [])
-    .filter(t => t.actor && attackHits(roll, t.actor))
-    .map(t => t.document.uuid);
+/**
+ * Wächter: „trifft ein anderes Ziel als dich“. Gelesen aus der Angriffsnachricht selbst (sie kommt bei jedem Client an
+ * und trägt die Ziele mit ihrer RK) – so klappt es auch, wenn der Angriff z. B. über DAS ohne anvisierte Token läuft.
+ */
+Hooks.on("createChatMessage", message => {
+  if ( !setting(SETTINGS.SENTINEL) || (message.type !== "attack") ) return;
+  const roll = message.rolls?.[0];
+  if ( !roll ) return;
+  const scene = game.scenes.get(message.speaker?.scene) ?? canvas.scene;
+  const activity = message.getAssociatedActivity?.();
+  const attackerDoc = scene?.tokens.get(message.speaker?.token)
+    ?? activity?.actor?.getActiveTokens?.()[0]?.document;
+  if ( !attackerDoc ) return;
+
+  const hit = [];
+  for ( const t of message.system?.targets ?? [] ) {
+    if ( !t?.token ) continue;
+    const ac = Number.isFinite(t.ac) ? t.ac : fromUuidSync(t.token, { strict: false })?.actor?.system?.attributes?.ac?.value;
+    const isHit = !roll.isFumble && (roll.isCritical || (Number.isFinite(ac) && (roll.total >= ac)));
+    if ( isHit ) hit.push(t.token);
+  }
   if ( !hit.length ) return;
-  emitSentinel({ type: "sentinel", kind: "hit", attacker: attackerToken.document.uuid, hit, sceneId: canvas.scene?.id });
+  onSentinelTrigger({ kind: "hit", attacker: attackerDoc.uuid, hit, sceneId: attackerDoc.parent?.id })
+    .catch(err => console.error(`${MODULE_ID} | Sentinel`, err));
 });
 
 /** Wächter: Kreatur nimmt die Aktion Rückzug. */
