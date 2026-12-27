@@ -1690,15 +1690,44 @@ Hooks.on("createChatMessage", message => {
     .catch(err => console.error(`${MODULE_ID} | Sentinel`, err));
 });
 
-/** Wächter: Kreatur nimmt die Aktion Rückzug. */
-Hooks.on("dnd5e.postUseActivity", (activity) => {
+/** Rückzug nur einmal melden, auch wenn mehrere Wege ihn gleichzeitig zeigen. */
+const recentDisengage = new Map();
+function triggerDisengage(tokenDoc) {
+  if ( !tokenDoc?.uuid ) return;
+  const last = recentDisengage.get(tokenDoc.uuid) ?? 0;
+  if ( (Date.now() - last) < 5000 ) return;
+  recentDisengage.set(tokenDoc.uuid, Date.now());
+  onSentinelTrigger({ kind: "disengage", attacker: tokenDoc.uuid, sceneId: tokenDoc.parent?.id })
+    .catch(err => console.error(`${MODULE_ID} | Sentinel`, err));
+}
+
+/**
+ * Wächter: Kreatur nimmt die Aktion Rückzug. Drei Wege, jeder läuft bei allen Clients an:
+ *  1. Ein Merkmal/eine Aktion mit dem Namen „Rückzug“/„Disengage“ wird benutzt (Bogen, Plutonium-Aktion).
+ *  2. DAS vermerkt den Rückzug im Zug des Kämpfers (z. B. über die Basisaktionen des Ascandir Combat HUD).
+ *  3. Der Zustand „disengaged“ wird gesetzt (Combat HUD ohne DAS).
+ */
+Hooks.on("createChatMessage", message => {
   if ( !setting(SETTINGS.SENTINEL) ) return;
-  const item = activity?.item;
+  const item = message.getAssociatedItem?.();
+  if ( !item || (message.type !== "usage") ) return;
   const names = String(setting(SETTINGS.DISENGAGE_NAMES) ?? "").split(",").map(s => s.trim().toLowerCase()).filter(Boolean);
-  if ( !item || !names.includes(item.name.trim().toLowerCase()) ) return;
-  const token = item.actor?.token?.object ?? item.actor?.getActiveTokens?.()[0];
-  if ( !token ) return;
-  emitSentinel({ type: "sentinel", kind: "disengage", attacker: token.document.uuid, sceneId: canvas.scene?.id });
+  if ( !names.includes(item.name.trim().toLowerCase()) ) return;
+  const scene = game.scenes.get(message.speaker?.scene) ?? canvas.scene;
+  triggerDisengage(scene?.tokens.get(message.speaker?.token) ?? item.actor?.getActiveTokens?.()[0]?.document);
+});
+
+Hooks.on("updateCombatant", (combatant, changed) => {
+  if ( !setting(SETTINGS.SENTINEL) ) return;
+  if ( foundry.utils.getProperty(changed, `flags.${DAS_ID}.turn.disengaged`) !== true ) return;
+  triggerDisengage(combatant.token);
+});
+
+Hooks.on("createActiveEffect", effect => {
+  if ( !setting(SETTINGS.SENTINEL) || !effect.statuses?.has("disengaged") ) return;
+  const actor = effect.parent;
+  if ( !(actor instanceof Actor) ) return;
+  triggerDisengage(actor.token ?? actor.getActiveTokens?.()[0]?.document);
 });
 
 /** Halt: Bewegungsrate 0 für den Rest des Zugs. */
