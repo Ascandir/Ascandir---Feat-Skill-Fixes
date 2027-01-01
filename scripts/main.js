@@ -56,6 +56,8 @@ const SETTINGS = {
   SENTINEL_DAS: "sentinelUseDas",
   SENTINEL_NAMES: "sentinelNames",
   DISENGAGE_NAMES: "disengageNames",
+  RESISTANCE: "resistance",
+  RESISTANCE_NAMES: "resistanceNames",
   ELDRITCH: "eldritchBlast",
   ELDRITCH_NAMES: "eldritchBlastNames"
 };
@@ -117,6 +119,10 @@ Hooks.once("init", () => {
   reg(SETTINGS.SENTINEL_NAMES, String, "Sentinel, Wächter, Wachposten, Schildwache");
   reg(SETTINGS.DISENGAGE_NAMES, String, "Disengage, Rückzug, Lösen");
 
+  // Resistance
+  reg(SETTINGS.RESISTANCE, Boolean, true);
+  reg(SETTINGS.RESISTANCE_NAMES, String, "Resistance, Resistenz, Widerstand");
+
   reg(SETTINGS.ELDRITCH, Boolean, true);
   reg(SETTINGS.ELDRITCH_NAMES, String, "Eldritch Blast, Schauriger Strahl, Hexenfeuer");
 });
@@ -129,6 +135,7 @@ Hooks.once("setup", () => {
   patchAttack();
   patchDamageEvaluate();
   patchRollDamage();
+  patchApplyDamageForResistance();
   patchUpdateDowned();
 });
 
@@ -1759,6 +1766,166 @@ Hooks.on("updateCombat", async (combat, changed) => {
   }
   const current = combat.combatant?.actor;
   if ( current?.getFlag(MODULE_ID, "reactionUsed") ) await current.unsetFlag(MODULE_ID, "reactionUsed");
+});
+
+/* -------------------------------------------- */
+/*  7) Resistance                               */
+/* -------------------------------------------- */
+
+/**
+ * Resistance (2024): Eine Schadensart wählen. Nimmt das Ziel Schaden dieser Art, verringert sich der Schaden um 1W4,
+ * höchstens einmal pro Zug. Konzentration, 1 Minute.
+ *  - Nach dem Wirken: Fenster mit Schadensart und Ziel, genau EIN Effekt am Ziel, an die Konzentration gebunden.
+ *  - Die 11 wirkungslosen Effekt-Knöpfe der Chatkarte werden ausgeblendet.
+ *  - Beim Anwenden von Schaden wird automatisch 1W4 gewürfelt und abgezogen (nach Resistenz/Anfälligkeit).
+ */
+
+const RESISTANCE_TYPES = ["acid", "bludgeoning", "cold", "fire", "lightning", "necrotic", "piercing", "poison", "radiant",
+  "slashing", "thunder"];
+
+function isResistanceSpell(item) {
+  if ( !item || (item.type !== "spell") || !setting(SETTINGS.RESISTANCE) ) return false;
+  if ( item.system?.identifier === "resistance" ) return true;
+  const names = String(setting(SETTINGS.RESISTANCE_NAMES) ?? "")
+    .split(",").map(s => s.trim().toLowerCase()).filter(Boolean);
+  return names.includes(item.name.trim().toLowerCase());
+}
+
+async function askResistance(item, candidates) {
+  const last = game.user.getFlag(MODULE_ID, "resistanceType");
+  const types = RESISTANCE_TYPES
+    .map(t => ({ key: t, label: damageTypeLabel(t) }))
+    .sort((a, b) => a.label.localeCompare(b.label, game.i18n.lang));
+  const typeOptions = types.map(t => `<option value="${t.key}" ${t.key === last ? "selected" : ""}>${escape(t.label)}</option>`).join("");
+  const targetOptions = candidates.map((c, i) => `<option value="${i}">${escape(c.name)}</option>`).join("");
+  const result = await DialogV2.wait({
+    window: { title: loc("AFC.Resistance.Title"), icon: "fa-solid fa-shield-heart" },
+    classes: ["afc-dialog"],
+    position: { width: 380 },
+    content: `<div class="afc-dialog-body">
+        <p class="afc-dialog-item"><img src="${item.img}" alt=""> <strong>${escape(item.name)}</strong></p>
+        <p>${loc("AFC.Resistance.Question")}</p>
+        <div class="form-group"><label>${loc("AFC.TrueStrike.DamageType")}</label><select name="type">${typeOptions}</select></div>
+        <div class="form-group"><label>${loc("AFC.Guidance.Target")}</label><select name="target">${targetOptions}</select></div>
+      </div>`,
+    buttons: [
+      { action: "ok", label: loc("AFC.Guidance.Apply"), icon: "fa-solid fa-check", default: true,
+        callback: (event, button) => ({ type: button.form.elements.type.value, target: Number(button.form.elements.target.value) }) },
+      { action: "cancel", label: loc("AFC.Guidance.Cancel"), icon: "fa-solid fa-xmark" }
+    ],
+    rejectClose: false
+  });
+  return (result && (typeof result === "object")) ? result : null;
+}
+
+async function handleResistance(activity, results) {
+  const item = activity.item;
+  const caster = item.actor;
+  const candidates = Array.from(game.user.targets ?? []).filter(t => t.actor).map(t => ({ name: t.name, actor: t.actor }));
+  if ( !candidates.some(c => c.actor === caster) ) {
+    const selfToken = caster.getActiveTokens?.()[0];
+    candidates.push({ name: `${selfToken?.name ?? caster.name} (${loc("AFC.Guidance.Self")})`, actor: caster });
+  }
+  const choice = await askResistance(item, candidates);
+  if ( !choice ) return;
+  await game.user.setFlag(MODULE_ID, "resistanceType", choice.type);
+
+  const target = candidates[choice.target] ?? candidates[0];
+  const concentrationId = results?.message?.system?.concentration;
+  const concentration = concentrationId ? caster.effects.get(concentrationId) : null;
+  const typeLabel = damageTypeLabel(choice.type);
+  const effectData = {
+    name: loc("AFC.Resistance.EffectName", { spell: item.name, type: typeLabel }),
+    img: `systems/dnd5e/icons/svg/damage/${choice.type}.svg`,
+    origin: item.uuid,
+    type: "base",
+    transfer: false,
+    disabled: false,
+    description: loc("AFC.Resistance.EffectDescription", { type: typeLabel }),
+    duration: { value: 60, units: "seconds", expiry: "turnStart" },
+    system: { changes: [], magical: true, origin: { activity: activity.uuid, effect: concentration?.uuid, message: results?.message?.uuid } },
+    flags: {
+      dnd5e: { dependentOn: concentration?.uuid },
+      [MODULE_ID]: { resistance: { type: choice.type, caster: caster.uuid } }
+    }
+  };
+
+  if ( target.actor.isOwner ) await ActiveEffect.implementation.create(effectData, { parent: target.actor });
+  else if ( game.users.activeGM ) game.socket.emit(`module.${MODULE_ID}`, { type: "createEffect", actorUuid: target.actor.uuid, effectData });
+  else return ui.notifications.warn(loc("AFC.Guidance.NoGM"));
+
+  await chatNote(caster, "afc-guidance", "fa-shield-heart", loc("AFC.Resistance.Applied", {
+    spell: escape(item.name), target: escape(target.name.replace(/ \(.*\)$/, "")), type: escape(typeLabel)
+  }));
+}
+
+Hooks.on("dnd5e.postUseActivity", (activity, usageConfig, results) => {
+  const item = activity?.item;
+  if ( !isResistanceSpell(item) || !item.actor?.isOwner ) return;
+  handleResistance(activity, results).catch(err => console.error(`${MODULE_ID} | Resistance`, err));
+});
+
+Hooks.on("dnd5e.renderChatMessage", (message, html) => {
+  if ( !setting(SETTINGS.RESISTANCE) ) return;
+  if ( !isResistanceSpell(message.getAssociatedItem?.()) ) return;
+  const root = html instanceof HTMLElement ? html : html?.[0];
+  root?.querySelectorAll("effect-application, .effects-tray").forEach(el => el.remove());
+});
+
+/**
+ * Umhüllt Actor5e#applyDamage: Vor dem Anwenden wird geprüft, wie viel Schaden der gewählten Art (nach Resistenz usw.)
+ * ankommt. Ist es mehr als 0 und wurde Resistance in diesem Zug noch nicht genutzt, wird 1W4 gewürfelt und abgezogen.
+ */
+function patchApplyDamageForResistance() {
+  const proto = CONFIG.Actor.documentClass?.prototype;
+  if ( !proto?.applyDamage ) return;
+  const original = proto.applyDamage;
+  proto.applyDamage = async function(damages, options = {}) {
+    try {
+      if ( setting(SETTINGS.RESISTANCE) && Array.isArray(damages) ) {
+        const effect = this.effects.find(e => e.active && e.getFlag(MODULE_ID, "resistance"));
+        const res = effect?.getFlag(MODULE_ID, "resistance");
+        const turnKey = currentTurnKey();
+        const usedThisTurn = turnKey && (effect?.getFlag(MODULE_ID, "resistanceTurn") === turnKey);
+        if ( res && !usedThisTurn ) {
+          const preview = this.calculateDamage(foundry.utils.deepClone(damages), { ...options });
+          const typed = preview ? preview.filter?.(d => d.type === res.type) ?? [] : [];
+          const typeTotal = typed.reduce((s, d) => s + Math.max(0, d.value ?? 0), 0);
+          if ( typeTotal > 0 ) {
+            const roll = await new Roll("1d4").evaluate();
+            const reduction = Math.min(roll.total, typeTotal, preview.amount ?? typeTotal);
+            options = { ...options, [`${MODULE_ID}Resistance`]: reduction };
+            if ( turnKey ) await effect.setFlag(MODULE_ID, "resistanceTurn", turnKey);
+            await roll.toMessage({
+              speaker: ChatMessage.implementation.getSpeaker({ actor: this }),
+              flavor: loc("AFC.Resistance.Flavor", {
+                name: escape(this.token?.name ?? this.name), type: escape(damageTypeLabel(res.type)), value: reduction
+              })
+            });
+          }
+        }
+      }
+    } catch(err) { console.error(`${MODULE_ID} | Resistance`, err); }
+    return original.call(this, damages, options);
+  };
+}
+
+/** Die gewürfelte Verringerung in die TP-Änderung einrechnen (zuerst TP, dann temporäre TP zurückgeben). */
+Hooks.on("dnd5e.preApplyDamage", (actor, amount, updates, options) => {
+  const reduction = options?.[`${MODULE_ID}Resistance`];
+  if ( !(reduction > 0) || !(amount > 0) ) return;
+  const hp = actor.system.attributes.hp;
+  let back = Math.min(reduction, amount);
+  const hpKey = "system.attributes.hp.value";
+  const tempKey = "system.attributes.hp.temp";
+  const hpLost = Math.max(0, hp.value - updates[hpKey]);
+  const hpBack = Math.min(back, hpLost);
+  updates[hpKey] += hpBack;
+  back -= hpBack;
+  const tempLost = Math.max(0, hp.temp - updates[tempKey]);
+  updates[tempKey] += Math.min(back, tempLost);
+  // Der Tod/Bewusstlos-Logik dieses Moduls sagen, dass das Ziel doch nicht auf 0 fällt.
+  if ( updates[hpKey] > 0 ) delete updates[`flags.${MODULE_ID}.downed`];
 });
 
 /* -------------------------------------------- */

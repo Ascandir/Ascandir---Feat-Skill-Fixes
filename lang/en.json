@@ -94,6 +94,14 @@
       "disengageNames": {
         "Name": "Sentinel: names of the Disengage action",
         "Hint": "Using a feature or action with one of these names counts as Disengage (Sentinel trigger without DAS)."
+      },
+      "resistance": {
+        "Name": "Resistance: choose damage type",
+        "Hint": "Replaces the spell's 11 effects that do nothing: after casting you choose damage type and target. When the target takes damage of that type, the module rolls 1d4 and subtracts it – at most once per turn, while concentration lasts."
+      },
+      "resistanceNames": {
+        "Name": "Resistance: spell names",
+        "Hint": "The spell is detected under these names (comma separated). Spells with the identifier \"resistance\" are always detected."
       }
     },
     "Lethal": {
@@ -234,6 +242,14 @@
       "Halted": "{name} is halted by Sentinel – speed 0 for the rest of the turn.",
       "HaltName": "Sentinel: Halted",
       "HaltDescription": "Speed 0 for the rest of the turn."
+    },
+    "Resistance": {
+      "Title": "Resistance – choose damage type",
+      "Question": "Which damage type should the target be protected against? Damage of that type is reduced by 1d4 once per turn.",
+      "EffectName": "{spell}: {type}",
+      "EffectDescription": "Damage of type {type} is reduced by 1d4 once per turn while the spell lasts.",
+      "Applied": "{spell}: {target} is protected against {type} (−1d4 once per turn).",
+      "Flavor": "Resistance – {name} reduces the {type} damage by {value}"
     }
   }
 }

@@ -86,6 +86,13 @@ Einstellungen: an/aus · Zauber-Namen
 
 Einstellungen: an/aus · Reaktionsmenü von DAS nutzen · Talent-Namen · Namen der Aktion Rückzug
 
+### Resistance
+- Ersetzt die 11 wirkungslosen Effekte des Zaubers (einer pro Schadensart).
+- Nach dem Wirken: Fenster mit **Schadensart** und **Ziel** (anvisierte Token oder man selbst). Das Ziel bekommt genau einen Effekt, an die Konzentration gebunden.
+- Nimmt das Ziel Schaden dieser Art, würfelt das Modul automatisch **1W4** und zieht ihn ab (nach Resistenz/Anfälligkeit) – höchstens einmal pro Zug. Der Wurf steht im Chat.
+
+Einstellungen: an/aus · Zauber-Namen
+
 ## Installation
 Manifest-URL in Foundry unter *Module installieren* eintragen:
 

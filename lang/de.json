@@ -94,6 +94,14 @@
       "disengageNames": {
         "Name": "Sentinel: Namen der Aktion Rückzug",
         "Hint": "Wird ein Merkmal oder eine Aktion mit einem dieser Namen benutzt, gilt das als Rückzug (Auslöser für Sentinel ohne DAS)."
+      },
+      "resistance": {
+        "Name": "Resistance: Schadensart wählen",
+        "Hint": "Ersetzt die 11 wirkungslosen Effekte des Zaubers: Nach dem Wirken wählt man Schadensart und Ziel. Nimmt das Ziel Schaden dieser Art, würfelt das Modul 1W4 und zieht ihn ab – höchstens einmal pro Zug, solange die Konzentration hält."
+      },
+      "resistanceNames": {
+        "Name": "Resistance: Zauber-Namen",
+        "Hint": "Unter diesen Namen (durch Komma getrennt) wird der Zauber erkannt. Zauber mit der Kennung „resistance“ werden immer erkannt."
       }
     },
     "Lethal": {
@@ -234,6 +242,14 @@
       "Halted": "{name} wird durch Sentinel aufgehalten – Bewegungsrate 0 für den Rest des Zugs.",
       "HaltName": "Sentinel: Aufgehalten",
       "HaltDescription": "Bewegungsrate 0 für den Rest des Zugs."
+    },
+    "Resistance": {
+      "Title": "Resistance – Schadensart wählen",
+      "Question": "Gegen welche Schadensart soll das Ziel geschützt werden? Schaden dieser Art wird einmal pro Zug um 1W4 verringert.",
+      "EffectName": "{spell}: {type}",
+      "EffectDescription": "Schaden durch {type} wird einmal pro Zug um 1W4 verringert, solange der Zauber anhält.",
+      "Applied": "{spell}: {target} ist gegen {type} geschützt (−1W4 einmal pro Zug).",
+      "Flavor": "Resistance – {name} verringert den Schaden durch {type} um {value}"
     }
   }
 }
